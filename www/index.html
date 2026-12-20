@@ -37,7 +37,10 @@
       --info: #ff5555;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, system-ui, sans-serif; }
-    body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+    html, body { max-width: 100%; overflow-x: clip; }
+body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    .card, .coord-box, .stat-tile, .topbar-left, .topbar-actions, .grid-3 > * { min-width: 0; }
+.coord-box > div, .card p, .card h3 { overflow-wrap: anywhere; word-break: break-word; }
     button, input, select, textarea {
       background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 8px; padding: 9px 12px; font-size: 13px; outline: none;
