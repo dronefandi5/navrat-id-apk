@@ -1,0 +1,2424 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#141812" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>NAVRAT ID — Navigasi Darat &amp; SAR</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet.js CSS & JS untuk Peta Topografi & Satelit -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Google Fonts: JetBrains Mono (angka koordinat) & Inter (UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            olive: {
+              950: '#0d100c',
+              900: '#141812',
+              850: '#1b2118',
+              800: '#242c1f',
+              700: '#333e2c',
+              600: '#49583f',
+              500: '#657a57',
+              400: '#8ba37b',
+              300: '#b5c7a8',
+            },
+            tactical: {
+              amber: '#f59e0b',
+              lime: '#84cc16',
+              danger: '#ef4444',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Variabel Tema: Tactical Dark Olive (Default) & Red-Light Night Vision */
+    :root {
+      --bg-primary: #0d100c;
+      --bg-card: #181e15;
+      --bg-elevated: #222a1e;
+      --border-color: #323e2c;
+      --text-primary: #eef2eb;
+      --text-secondary: #a3b39a;
+      --accent-primary: #84cc16;
+      --accent-secondary: #f59e0b;
+      --accent-glow: rgba(132, 204, 22, 0.25);
+      --danger-color: #ef4444;
+    }
+
+    body.red-night-mode {
+      --bg-primary: #090000;
+      --bg-card: #160202;
+      --bg-elevated: #240404;
+      --border-color: #4a0808;
+      --text-primary: #ff4d4d;
+      --text-secondary: #b82828;
+      --accent-primary: #ff2a2a;
+      --accent-secondary: #ff6b6b;
+      --accent-glow: rgba(255, 42, 42, 0.3);
+      --danger-color: #ff1a1a;
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      overscroll-behavior-y: contain;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+    }
+
+    .tac-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+    }
+
+    .tac-elevated {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+    }
+
+    .tac-input {
+      background-color: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      width: 100%;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .tac-input:focus {
+      border-color: var(--accent-primary);
+    }
+
+    .tac-btn-primary {
+      background-color: var(--accent-primary);
+      color: #090d07;
+      font-weight: 700;
+      border-radius: 12px;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    body.red-night-mode .tac-btn-primary {
+      color: #140000;
+    }
+    .tac-btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .tac-btn-secondary {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      font-weight: 600;
+      border-radius: 12px;
+      transition: transform 0.1s ease;
+    }
+    .tac-btn-secondary:active {
+      transform: scale(0.97);
+    }
+
+    /* Filter Peta saat Red-Light Night Vision aktif */
+    body.red-night-mode .leaflet-layer,
+    body.red-night-mode .leaflet-control-zoom-in,
+    body.red-night-mode .leaflet-control-zoom-out,
+    body.red-night-mode .leaflet-control-attribution {
+      filter: grayscale(100%) sepia(100%) hue-rotate(-50deg) saturate(600%) brightness(55%) contrast(130%);
+    }
+
+    /* Custom Scrollbar tipis */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 99px;
+    }
+
+    /* Animasi Kompas Halus */
+    #compassDial {
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: 150px 150px;
+    }
+
+    /* Leaflet Custom Marker DivIcon */
+    .custom-wp-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.65);
+      font-size: 14px;
+    }
+  </style>
+<script src="/_aistudio-iframe.js?v=b4dec409"></script>  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="pwa-192x192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+</head>
+<body class="min-h-screen flex flex-col max-w-md mx-auto relative shadow-2xl border-x border-[var(--border-color)]">
+
+  <!-- TOP HEADER BAR -->
+  <header class="sticky top-0 z-40 px-3.5 py-2.5 flex items-center justify-between border-b border-[var(--border-color)]" style="background-color: var(--bg-card);">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center border border-[var(--border-color)]" style="background-color: var(--bg-elevated);">
+        <!-- Ikon Bidik Taktis SVG -->
+        <svg class="w-5 h-5" style="color: var(--accent-primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="12" r="9" />
+          <line x1="12" y1="2" x2="12" y2="6" />
+          <line x1="12" y1="18" x2="12" y2="22" />
+          <line x1="2" y1="12" x2="6" y2="12" />
+          <line x1="18" y1="12" x2="22" y2="12" />
+          <circle cx="12" cy="12" r="2" fill="currentColor" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-1.5">
+          <h1 class="text-sm font-extrabold tracking-wider">NAVRAT ID</h1>
+          <span id="gpsModeBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40">SIMULASI</span>
+        </div>
+        <p class="text-[11px]" style="color: var(--text-secondary);">Navigasi Darat & SAR • WGS84</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <!-- Tombol Mode Malam Cahaya Merah (Red-Light Night Vision) -->
+      <button id="btnNightVision" onclick="toggleNightVision()" title="Mode Malam Cahaya Merah (Jaga Adaptasi Gelap Mata)" class="p-2.5 rounded-xl border border-[var(--border-color)] flex items-center gap-1 text-xs font-bold" style="background-color: var(--bg-elevated);">
+        <svg class="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+        </svg>
+        <span id="nightLabel" class="hidden sm:inline">NVG</span>
+      </button>
+
+      <!-- Tombol Panduan Instal Android -->
+      <button onclick="openInstallModal()" title="Instal Aplikasi ke Layar Utama Android" class="p-2.5 rounded-xl border border-[var(--border-color)] text-xs font-bold" style="background-color: var(--bg-elevated);">
+        <svg class="w-4 h-4" style="color: var(--accent-primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+          <line x1="12" y1="18" x2="12.01" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT AREA (Scrollable, Padding Bottom untuk Nav Bar) -->
+  <main class="flex-1 overflow-y-auto pb-24 px-3.5 pt-3 space-y-3">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: KOMPAS & GPS LIVE                                              -->
+    <!-- ===================================================================== -->
+    <section id="tab-kompas" class="space-y-3">
+      <!-- Status Bar GPS & Kontrol Mode Simulasi -->
+      <div class="tac-card p-3">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <span id="gpsPulseDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="gpsStatusText" class="text-xs font-bold">Simulasi: Gn. Ungaran, Jateng</span>
+          </div>
+          <button id="btnToggleGpsMode" onclick="toggleGpsSimulation()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-[var(--border-color)]" style="background-color: var(--bg-elevated); color: var(--accent-secondary);">
+            Gunakan GPS HP
+          </button>
+        </div>
+
+        <!-- Metrik Telemetri Lapangan: Akurasi, Elevasi, Kecepatan -->
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="tac-elevated p-2">
+            <div class="text-[10px] uppercase tracking-wider" style="color: var(--text-secondary);">Akurasi</div>
+            <div id="gpsAccuracy" class="font-mono font-bold text-sm mt-0.5">± 4.0 m</div>
+          </div>
+          <div class="tac-elevated p-2">
+            <div class="text-[10px] uppercase tracking-wider" style="color: var(--text-secondary);">Elevasi</div>
+            <div id="gpsAltitude" class="font-mono font-bold text-sm mt-0.5">1.842 mdpl</div>
+          </div>
+          <div class="tac-elevated p-2">
+            <div class="text-[10px] uppercase tracking-wider" style="color: var(--text-secondary);">Kecepatan</div>
+            <div id="gpsSpeed" class="font-mono font-bold text-sm mt-0.5">0.0 km/j</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 3 Format Koordinat Standar Peta RBI (UTM, DMS, DD) -->
+      <div class="tac-card p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider" style="color: var(--accent-primary);">Koordinat Posisi (WGS84 / RBI)</span>
+          <button onclick="copyCurrentCoordReport()" class="text-[11px] font-bold px-2.5 py-1 rounded-lg border border-[var(--border-color)] flex items-center gap-1" style="background-color: var(--bg-elevated);">
+            <span>Salin Semua</span>
+          </button>
+        </div>
+
+        <!-- 1. UTM WGS84 -->
+        <div class="tac-elevated p-2.5 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] font-bold uppercase" style="color: var(--text-secondary);">UTM (Universal Transverse Mercator)</div>
+            <div id="dispUTM" class="font-mono font-extrabold text-base tracking-tight mt-0.5" style="color: var(--accent-primary);">49M  0426845 mE  9206128 mN</div>
+          </div>
+          <span id="dispUtmZoneBadge" class="font-mono text-xs font-bold px-2 py-1 rounded bg-black/40 border border-[var(--border-color)]">49M</span>
+        </div>
+
+        <!-- 2. DMS -->
+        <div class="tac-elevated p-2.5">
+          <div class="text-[10px] font-bold uppercase" style="color: var(--text-secondary);">DMS (Derajat, Menit, Detik)</div>
+          <div id="dispDMS" class="font-mono font-bold text-xs sm:text-sm mt-0.5">07° 10' 53.4" S,  110° 20' 15.0" E</div>
+        </div>
+
+        <!-- 3. Decimal Degrees -->
+        <div class="tac-elevated p-2.5">
+          <div class="text-[10px] font-bold uppercase" style="color: var(--text-secondary);">Decimal Degrees (DD)</div>
+          <div id="dispDD" class="font-mono font-bold text-xs sm:text-sm mt-0.5">-7.181500°,  110.337500°</div>
+        </div>
+      </div>
+
+      <!-- KOMPAS BIDIK DIGITAL (LENSATIC / SILVA COMPASS) -->
+      <div class="tac-card p-3.5">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider" style="color: var(--accent-primary);">Kompas Bidik Digital</h2>
+            <p id="compassSensorStatus" class="text-[11px]" style="color: var(--text-secondary);">Mode Kalibrasi Manual / Slider</p>
+          </div>
+          <button id="btnRequestCompass" onclick="requestCompassSensor()" class="px-3 py-1.5 rounded-xl text-xs font-bold border border-[var(--border-color)]" style="background-color: var(--bg-elevated); color: var(--accent-primary);">
+            Aktifkan Sensor HP
+          </button>
+        </div>
+
+        <!-- Pembacaan Digital Azimuth, Back-Azimuth, Mils, Arah -->
+        <div class="grid grid-cols-4 gap-1.5 text-center mb-3">
+          <div class="tac-elevated p-2">
+            <div class="text-[9px] uppercase" style="color: var(--text-secondary);">Azimuth</div>
+            <div id="valAzimuth" class="font-mono font-extrabold text-base" style="color: var(--accent-primary);">045°</div>
+          </div>
+          <div class="tac-elevated p-2">
+            <div class="text-[9px] uppercase" style="color: var(--text-secondary);">Back-Az</div>
+            <div id="valBackAzimuth" class="font-mono font-extrabold text-base" style="color: var(--accent-secondary);">225°</div>
+          </div>
+          <div class="tac-elevated p-2">
+            <div class="text-[9px] uppercase" style="color: var(--text-secondary);">Mils (6400)</div>
+            <div id="valMils" class="font-mono font-bold text-sm mt-0.5">0800</div>
+          </div>
+          <div class="tac-elevated p-2">
+            <div class="text-[9px] uppercase" style="color: var(--text-secondary);">Penjuru</div>
+            <div id="valCardinal" class="font-mono font-extrabold text-base">TL (NE)</div>
+          </div>
+        </div>
+
+        <!-- SVG Kompas Bidik Interaktif -->
+        <div class="relative flex items-center justify-center my-1">
+          <svg id="compassSvg" viewBox="0 0 300 300" class="w-64 h-64 sm:w-72 sm:h-72 drop-shadow-xl">
+            <!-- Cincin Luar Statis (Lubber Line / Garis Bidik) -->
+            <circle cx="150" cy="150" r="142" fill="none" stroke="var(--border-color)" stroke-width="3" />
+            <circle cx="150" cy="150" r="134" fill="var(--bg-primary)" stroke="var(--border-color)" stroke-width="1.5" />
+
+            <!-- Garis Bidik Utama (Lubber Line) Atas & Bawah -->
+            <line x1="150" y1="2" x2="150" y2="34" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round" />
+            <polygon points="150,4 144,16 156,16" fill="#ef4444" />
+            <line x1="150" y1="266" x2="150" y2="298" stroke="var(--accent-secondary)" stroke-width="2.5" stroke-dasharray="4,3" />
+
+            <!-- Piringan Mawar Kompas yang Berputar -->
+            <g id="compassDial">
+              <!-- Tanda Skala Derajat & Mata Angin digenerate via JS -->
+              <g id="compassTicks"></g>
+
+              <!-- Garis Silang Tengah -->
+              <line x1="150" y1="62" x2="150" y2="238" stroke="var(--border-color)" stroke-width="1" />
+              <line x1="62" y1="150" x2="238" y2="150" stroke="var(--border-color)" stroke-width="1" />
+
+              <!-- Jarum Utara (Merah) & Selatan (Putih/Olive) -->
+              <polygon points="150,48 141,150 159,150" fill="#ef4444" />
+              <polygon points="150,252 141,150 159,150" fill="#94a3b8" />
+              <circle cx="150" cy="150" r="9" fill="var(--bg-card)" stroke="var(--accent-primary)" stroke-width="3" />
+            </g>
+          </svg>
+        </div>
+
+        <!-- Slider Simulasi / Kalibrasi Azimuth & Pengaturan Deklinasi Magnetik -->
+        <div class="space-y-2.5 mt-2 pt-2.5 border-t border-[var(--border-color)]">
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span style="color: var(--text-secondary);">Putar Dial Bidik Manual / Simulasi</span>
+              <span id="sliderAzimuthLabel" class="font-mono font-bold">45°</span>
+            </div>
+            <input id="manualAzimuthSlider" type="range" min="0" max="359" value="45" oninput="setManualHeading(this.value)" class="w-full accent-lime-500 h-2 rounded-lg cursor-pointer" />
+          </div>
+
+          <div class="flex items-center justify-between gap-3">
+            <label class="text-[11px]" style="color: var(--text-secondary);">Deklinasi Magnetik (°E / -°W):</label>
+            <div class="flex items-center gap-1.5">
+              <input id="magneticDeclination" type="number" step="0.1" value="0.8" onchange="updateCompassUI()" class="tac-input !w-20 !py-1 !px-2 text-center font-mono text-xs font-bold" />
+              <span class="text-xs font-mono">°</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Besar Ramah Sentuhan Lapangan: Tandai Titik Ini -->
+      <button onclick="openSaveWaypointModal()" class="tac-btn-primary w-full py-4 px-4 flex items-center justify-center gap-2.5 text-base shadow-lg">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+          <circle cx="12" cy="10" r="3"/>
+        </svg>
+        <span>TANDAI TITIK INI (SAVE WAYPOINT)</span>
+      </button>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: PETA & PLOTTING GRID (LEAFLET + KARVAK OFFLINE)                -->
+    <!-- ===================================================================== -->
+    <section id="tab-peta" class="hidden space-y-3">
+      <!-- Pemilih Layer Peta -->
+      <div class="tac-card p-2.5">
+        <div class="grid grid-cols-4 gap-1.5 text-[11px] font-bold">
+          <button id="layerBtn-topo" onclick="switchMapLayer('topo')" class="py-2 px-1 rounded-lg border border-[var(--accent-primary)] bg-lime-500/20 text-center">Topografi</button>
+          <button id="layerBtn-osm" onclick="switchMapLayer('osm')" class="py-2 px-1 rounded-lg border border-[var(--border-color)] text-center" style="background-color: var(--bg-elevated);">Peta Jalan</button>
+          <button id="layerBtn-sat" onclick="switchMapLayer('sat')" class="py-2 px-1 rounded-lg border border-[var(--border-color)] text-center" style="background-color: var(--bg-elevated);">Satelit</button>
+          <button id="layerBtn-offline" onclick="switchMapLayer('offline')" class="py-2 px-1 rounded-lg border border-[var(--border-color)] text-center" style="background-color: var(--bg-elevated);">Karvak 1km</button>
+        </div>
+      </div>
+
+      <!-- Kontainer Peta Utama (Leaflet / Kanvas Karvak Offline) -->
+      <div class="tac-card overflow-hidden relative" style="height: 360px;">
+        <div id="leafletMap" class="w-full h-full z-10"></div>
+
+        <!-- Kanvas Mode Grid Offline (Karvak 1x1 km UTM tanpa internet) -->
+        <div id="offlineGridContainer" class="hidden w-full h-full relative bg-[#131811]">
+          <canvas id="karvakCanvas" class="w-full h-full block"></canvas>
+          <div class="absolute top-2 left-2 px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold bg-black/75 border border-[var(--border-color)]">
+            MODE OFFLINE • GRID KARVAK 1×1 KM (UTM WGS84)
+          </div>
+          <div class="absolute bottom-2 right-2 flex gap-1.5">
+            <button onclick="zoomKarvak(1.25)" class="w-8 h-8 rounded-lg font-bold bg-black/80 border border-[var(--border-color)]">+</button>
+            <button onclick="zoomKarvak(0.8)" class="w-8 h-8 rounded-lg font-bold bg-black/80 border border-[var(--border-color)]">−</button>
+          </div>
+        </div>
+
+        <!-- Tombol Pusat Peta ke Posisi Saya -->
+        <button onclick="centerMapOnMe()" title="Pusatkan ke Posisi Saat Ini" class="absolute bottom-3 left-3 z-20 p-2.5 rounded-xl shadow-lg border border-[var(--border-color)]" style="background-color: var(--bg-card);">
+          <svg class="w-5 h-5" style="color: var(--accent-primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M12 2v4m0 12v4M2 12h4m12 0h4"/>
+          </svg>
+        </button>
+
+        <!-- Info Koordinat Kursor / Klik Peta -->
+        <div id="mapClickInfo" class="absolute top-2 right-2 z-20 px-2.5 py-1 rounded-lg text-[10px] font-mono bg-black/80 border border-[var(--border-color)] max-w-[210px] truncate">
+          Ketuk peta untuk baca titik
+        </div>
+      </div>
+
+      <!-- ALAT 1: Plot Azimuth & Jarak (Dead Reckoning / Proyeksi Titik) -->
+      <div class="tac-card p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--accent-primary);">Plot Azimuth & Jarak di Peta</h3>
+          <button onclick="fillPlotStartFromGPS()" class="text-[11px] font-bold px-2 py-1 rounded border border-[var(--border-color)]" style="background-color: var(--bg-elevated);">Pakai Posisi Saya</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Latitude Awal (DD)</label>
+            <input id="plotStartLat" type="number" step="any" class="tac-input font-mono text-xs" placeholder="-7.1815" />
+          </div>
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Longitude Awal (DD)</label>
+            <input id="plotStartLon" type="number" step="any" class="tac-input font-mono text-xs" placeholder="110.3375" />
+          </div>
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Azimuth Bidik (°)</label>
+            <input id="plotAzimuth" type="number" step="any" min="0" max="360" value="65" class="tac-input font-mono text-xs" />
+          </div>
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Jarak (Meter)</label>
+            <input id="plotDistance" type="number" step="any" min="1" value="850" class="tac-input font-mono text-xs" />
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button onclick="executePlotAzimuthDistance(false)" class="tac-btn-primary flex-1 py-2.5 text-xs">Plot Garis ke Peta</button>
+          <button onclick="executePlotAzimuthDistance(true)" class="tac-btn-secondary px-3 py-2.5 text-xs">+ Simpan Titik</button>
+        </div>
+
+        <div id="plotResultBox" class="hidden tac-elevated p-2.5 text-xs font-mono space-y-1"></div>
+      </div>
+
+      <!-- ALAT 2: Ukur Jarak & Azimuth Antar Dua Titik -->
+      <div class="tac-card p-3 space-y-2.5">
+        <h3 class="text-xs font-bold uppercase tracking-wider" style="color: var(--accent-secondary);">Ukur Jarak & Azimuth Antar 2 Titik</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Titik 1 (Waypoint / Posisi)</label>
+            <select id="measurePoint1" class="tac-input text-xs"></select>
+          </div>
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Titik 2 (Waypoint / Posisi)</label>
+            <select id="measurePoint2" class="tac-input text-xs"></select>
+          </div>
+        </div>
+        <button onclick="calculateTwoPointsMeasure()" class="tac-btn-secondary w-full py-2.5 text-xs">Hitung Jarak & Sudut Azimuth</button>
+        <div id="measureResultBox" class="hidden tac-elevated p-2.5 text-xs font-mono"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: KALKULATOR NAVRAT (RESECTION, INTERSECTION & KONVERTER)        -->
+    <!-- ===================================================================== -->
+    <section id="tab-kalkulator" class="hidden space-y-3">
+      <!-- Sub-tab Navigasi Kalkulator -->
+      <div class="grid grid-cols-3 gap-1.5 tac-card p-1.5 text-xs font-bold">
+        <button id="subCalcBtn-resection" onclick="switchCalcSubTab('resection')" class="py-2 rounded-lg bg-lime-500/20 border border-[var(--accent-primary)]">Resection</button>
+        <button id="subCalcBtn-intersection" onclick="switchCalcSubTab('intersection')" class="py-2 rounded-lg border border-transparent">Intersection</button>
+        <button id="subCalcBtn-converter" onclick="switchCalcSubTab('converter')" class="py-2 rounded-lg border border-transparent">Konverter</button>
+      </div>
+
+      <!-- 1. RESECTION (Menentukan Posisi Sendiri dari 2 Titik Kenal) -->
+      <div id="calcPanel-resection" class="tac-card p-3.5 space-y-3">
+        <div>
+          <h2 class="text-sm font-extrabold" style="color: var(--accent-primary);">Resection (Cari Posisi Sendiri)</h2>
+          <p class="text-[11px]" style="color: var(--text-secondary);">Bidik 2 titik medan yang dikenali di peta (puncak, menara, persimpangan) dari posisi Anda.</p>
+        </div>
+
+        <!-- Mode Input Koordinat Resection -->
+        <div class="flex items-center justify-between text-xs">
+          <span style="color: var(--text-secondary);">Format Input Titik Kenal:</span>
+          <select id="resecFormat" onchange="toggleResecInputFormat()" class="tac-input !w-auto !py-1 !px-2 text-xs font-bold">
+            <option value="utm">UTM WGS84 (mE, mN)</option>
+            <option value="dd">Decimal Degrees (Lat, Lon)</option>
+          </select>
+        </div>
+
+        <!-- Titik Kenal A -->
+        <div class="tac-elevated p-2.5 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold">Titik Kenal A</span>
+            <select onchange="fillCalcPointFromWaypoint('resecA', this.value)" class="tac-input !w-40 !py-1 !px-2 text-[11px] wp-autofill-select">
+              <option value="">-- Isi dari Waypoint --</option>
+            </select>
+          </div>
+          <div id="resecA-utm" class="grid grid-cols-3 gap-1.5">
+            <input id="resecAZone" type="text" value="49M" placeholder="Zona (49M)" class="tac-input font-mono text-xs" />
+            <input id="resecAE" type="number" value="428200" placeholder="Easting (mE)" class="tac-input font-mono text-xs" />
+            <input id="resecAN" type="number" value="9207800" placeholder="Northing (mN)" class="tac-input font-mono text-xs" />
+          </div>
+          <div id="resecA-dd" class="hidden grid-cols-2 gap-1.5">
+            <input id="resecALat" type="number" step="any" value="-7.16638" placeholder="Latitude" class="tac-input font-mono text-xs" />
+            <input id="resecALon" type="number" step="any" value="110.34978" placeholder="Longitude" class="tac-input font-mono text-xs" />
+          </div>
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Azimuth Bidikan ANDA ke Titik A (°)</label>
+            <input id="resecAzA" type="number" step="any" value="38" class="tac-input font-mono text-xs font-bold" />
+          </div>
+        </div>
+
+        <!-- Titik Kenal B -->
+        <div class="tac-elevated p-2.5 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold">Titik Kenal B</span>
+            <select onchange="fillCalcPointFromWaypoint('resecB', this.value)" class="tac-input !w-40 !py-1 !px-2 text-[11px] wp-autofill-select">
+              <option value="">-- Isi dari Waypoint --</option>
+            </select>
+          </div>
+          <div id="resecB-utm" class="grid grid-cols-3 gap-1.5">
+            <input id="resecBZone" type="text" value="49M" placeholder="Zona (49M)" class="tac-input font-mono text-xs" />
+            <input id="resecBE" type="number" value="425100" placeholder="Easting (mE)" class="tac-input font-mono text-xs" />
+            <input id="resecBN" type="number" value="9207400" placeholder="Northing (mN)" class="tac-input font-mono text-xs" />
+          </div>
+          <div id="resecB-dd" class="hidden grid-cols-2 gap-1.5">
+            <input id="resecBLat" type="number" step="any" value="-7.16997" placeholder="Latitude" class="tac-input font-mono text-xs" />
+            <input id="resecBLon" type="number" step="any" value="110.32170" placeholder="Longitude" class="tac-input font-mono text-xs" />
+          </div>
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Azimuth Bidikan ANDA ke Titik B (°)</label>
+            <input id="resecAzB" type="number" step="any" value="305" class="tac-input font-mono text-xs font-bold" />
+          </div>
+        </div>
+
+        <button onclick="calculateResection()" class="tac-btn-primary w-full py-3 text-sm">Hitung Posisi Pengamat (Resection)</button>
+
+        <!-- Hasil Resection -->
+        <div id="resecResultBox" class="hidden tac-elevated p-3 space-y-2 border-l-4" style="border-left-color: var(--accent-primary);"></div>
+      </div>
+
+      <!-- 2. INTERSECTION (Menentukan Posisi Sasaran dari 2 Pos Pengamat) -->
+      <div id="calcPanel-intersection" class="hidden tac-card p-3.5 space-y-3">
+        <div>
+          <h2 class="text-sm font-extrabold" style="color: var(--accent-secondary);">Intersection (Cari Posisi Sasaran/SAR)</h2>
+          <p class="text-[11px]" style="color: var(--text-secondary);">Dua tim pengamat di Pos 1 dan Pos 2 membidik satu titik sasaran yang sama (asap, korban, puncak).</p>
+        </div>
+
+        <div class="flex items-center justify-between text-xs">
+          <span style="color: var(--text-secondary);">Format Input Pos Pengamat:</span>
+          <select id="interFormat" onchange="toggleInterInputFormat()" class="tac-input !w-auto !py-1 !px-2 text-xs font-bold">
+            <option value="utm">UTM WGS84 (mE, mN)</option>
+            <option value="dd">Decimal Degrees (Lat, Lon)</option>
+          </select>
+        </div>
+
+        <!-- Pos Pengamat 1 -->
+        <div class="tac-elevated p-2.5 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold">Pos Pengamat 1</span>
+            <select onchange="fillCalcPointFromWaypoint('inter1', this.value)" class="tac-input !w-40 !py-1 !px-2 text-[11px] wp-autofill-select">
+              <option value="">-- Isi dari Waypoint --</option>
+            </select>
+          </div>
+          <div id="inter1-utm" class="grid grid-cols-3 gap-1.5">
+            <input id="inter1Zone" type="text" value="49M" placeholder="Zona" class="tac-input font-mono text-xs" />
+            <input id="inter1E" type="number" value="426000" placeholder="Easting" class="tac-input font-mono text-xs" />
+            <input id="inter1N" type="number" value="9205500" placeholder="Northing" class="tac-input font-mono text-xs" />
+          </div>
+          <div id="inter1-dd" class="hidden grid-cols-2 gap-1.5">
+            <input id="inter1Lat" type="number" step="any" value="-7.18718" placeholder="Latitude" class="tac-input font-mono text-xs" />
+            <input id="inter1Lon" type="number" step="any" value="110.32983" placeholder="Longitude" class="tac-input font-mono text-xs" />
+          </div>
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Azimuth dari Pos 1 ke Sasaran (°)</label>
+            <input id="interAz1" type="number" step="any" value="42" class="tac-input font-mono text-xs font-bold" />
+          </div>
+        </div>
+
+        <!-- Pos Pengamat 2 -->
+        <div class="tac-elevated p-2.5 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold">Pos Pengamat 2</span>
+            <select onchange="fillCalcPointFromWaypoint('inter2', this.value)" class="tac-input !w-40 !py-1 !px-2 text-[11px] wp-autofill-select">
+              <option value="">-- Isi dari Waypoint --</option>
+            </select>
+          </div>
+          <div id="inter2-utm" class="grid grid-cols-3 gap-1.5">
+            <input id="inter2Zone" type="text" value="49M" placeholder="Zona" class="tac-input font-mono text-xs" />
+            <input id="inter2E" type="number" value="428500" placeholder="Easting" class="tac-input font-mono text-xs" />
+            <input id="inter2N" type="number" value="9205800" placeholder="Northing" class="tac-input font-mono text-xs" />
+          </div>
+          <div id="inter2-dd" class="hidden grid-cols-2 gap-1.5">
+            <input id="inter2Lat" type="number" step="any" value="-7.18448" placeholder="Latitude" class="tac-input font-mono text-xs" />
+            <input id="inter2Lon" type="number" step="any" value="110.35247" placeholder="Longitude" class="tac-input font-mono text-xs" />
+          </div>
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Azimuth dari Pos 2 ke Sasaran (°)</label>
+            <input id="interAz2" type="number" step="any" value="318" class="tac-input font-mono text-xs font-bold" />
+          </div>
+        </div>
+
+        <button onclick="calculateIntersection()" class="tac-btn-primary w-full py-3 text-sm">Hitung Koordinat Sasaran (Intersection)</button>
+
+        <!-- Hasil Intersection -->
+        <div id="interResultBox" class="hidden tac-elevated p-3 space-y-2 border-l-4" style="border-left-color: var(--accent-secondary);"></div>
+      </div>
+
+      <!-- 3. KONVERTER KOORDINAT REAL-TIME (DD <-> DMS <-> UTM WGS84) -->
+      <div id="calcPanel-converter" class="hidden tac-card p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-extrabold" style="color: var(--accent-primary);">Konverter Koordinat WGS84</h2>
+            <p class="text-[11px]" style="color: var(--text-secondary);">Konversi instan DD, DMS, & UTM (Zona 46M–54M Indonesia)</p>
+          </div>
+          <button onclick="syncConverterWithCurrentGPS()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-[var(--border-color)]" style="background-color: var(--bg-elevated);">Posisi Saya</button>
+        </div>
+
+        <!-- Blok Decimal Degrees -->
+        <div class="tac-elevated p-2.5 space-y-2">
+          <div class="text-xs font-bold">1. Decimal Degrees (DD)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[10px]" style="color: var(--text-secondary);">Latitude (-90 s/d 90)</label>
+              <input id="convDDLat" type="number" step="any" value="-7.1815" oninput="convertFromDD()" class="tac-input font-mono text-xs" />
+            </div>
+            <div>
+              <label class="text-[10px]" style="color: var(--text-secondary);">Longitude (-180 s/d 180)</label>
+              <input id="convDDLon" type="number" step="any" value="110.3375" oninput="convertFromDD()" class="tac-input font-mono text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Blok DMS -->
+        <div class="tac-elevated p-2.5 space-y-2">
+          <div class="text-xs font-bold">2. DMS (Derajat, Menit, Detik)</div>
+          <div class="grid grid-cols-4 gap-1.5 items-center">
+            <input id="convLatDeg" type="number" value="7" oninput="convertFromDMS()" class="tac-input font-mono text-xs text-center !px-1" placeholder="Deg" />
+            <input id="convLatMin" type="number" value="10" oninput="convertFromDMS()" class="tac-input font-mono text-xs text-center !px-1" placeholder="Min" />
+            <input id="convLatSec" type="number" step="any" value="53.4" oninput="convertFromDMS()" class="tac-input font-mono text-xs text-center !px-1" placeholder="Sec" />
+            <select id="convLatHem" onchange="convertFromDMS()" class="tac-input font-mono text-xs text-center !px-1 font-bold">
+              <option value="S" selected>LS (S)</option>
+              <option value="N">LU (N)</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 items-center">
+            <input id="convLonDeg" type="number" value="110" oninput="convertFromDMS()" class="tac-input font-mono text-xs text-center !px-1" placeholder="Deg" />
+            <input id="convLonMin" type="number" value="20" oninput="convertFromDMS()" class="tac-input font-mono text-xs text-center !px-1" placeholder="Min" />
+            <input id="convLonSec" type="number" step="any" value="15.0" oninput="convertFromDMS()" class="tac-input font-mono text-xs text-center !px-1" placeholder="Sec" />
+            <select id="convLonHem" onchange="convertFromDMS()" class="tac-input font-mono text-xs text-center !px-1 font-bold">
+              <option value="E" selected>BT (E)</option>
+              <option value="W">BB (W)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Blok UTM WGS84 -->
+        <div class="tac-elevated p-2.5 space-y-2">
+          <div class="text-xs font-bold">3. UTM WGS84 (Peta RBI)</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <div>
+              <label class="text-[10px]" style="color: var(--text-secondary);">Zona (46M-54N)</label>
+              <input id="convUtmZone" type="text" value="49M" oninput="convertFromUTM()" class="tac-input font-mono text-xs uppercase font-bold" />
+            </div>
+            <div>
+              <label class="text-[10px]" style="color: var(--text-secondary);">Easting (mE)</label>
+              <input id="convUtmE" type="number" step="any" value="426845" oninput="convertFromUTM()" class="tac-input font-mono text-xs" />
+            </div>
+            <div>
+              <label class="text-[10px]" style="color: var(--text-secondary);">Northing (mN)</label>
+              <input id="convUtmN" type="number" step="any" value="9206128" oninput="convertFromUTM()" class="tac-input font-mono text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <button onclick="plotConverterResultToMap()" class="tac-btn-secondary w-full py-2.5 text-xs">Plot Hasil Konversi ke Peta</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: WAYPOINT & EKSPOR DATA (GPX, CSV, WHATSAPP/HT)                 -->
+    <!-- ===================================================================== -->
+    <section id="tab-waypoint" class="hidden space-y-3">
+      <!-- Toolbar Ekspor & Tambah Baru -->
+      <div class="tac-card p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-extrabold" style="color: var(--accent-primary);">Manajemen Waypoint</h2>
+            <p id="wpCountSubtitle" class="text-[11px]" style="color: var(--text-secondary);">0 Titik Tersimpan Offline</p>
+          </div>
+          <button onclick="openSaveWaypointModal()" class="tac-btn-primary px-3 py-2 text-xs">+ Titik Baru</button>
+        </div>
+
+        <!-- Tombol Ekspor GPX & CSV -->
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportWaypointsToGPX()" class="tac-btn-secondary py-2.5 px-3 text-xs flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" style="color: var(--accent-primary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Ekspor GPX (.gpx)</span>
+          </button>
+          <button onclick="exportWaypointsToCSV()" class="tac-btn-secondary py-2.5 px-3 text-xs flex items-center justify-center gap-1.5">
+            <svg class="w-4 h-4" style="color: var(--accent-secondary);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            <span>Ekspor CSV (.csv)</span>
+          </button>
+        </div>
+
+        <!-- Pencarian & Filter Kategori -->
+        <div class="grid grid-cols-5 gap-2">
+          <input id="wpSearchInput" type="text" oninput="renderWaypointList()" placeholder="Cari nama / catatan..." class="tac-input col-span-3 text-xs !py-2" />
+          <select id="wpCategoryFilter" onchange="renderWaypointList()" class="tac-input col-span-2 text-xs !py-2">
+            <option value="ALL">Semua Kategori</option>
+            <option value="Basecamp">🏕️ Basecamp</option>
+            <option value="Pos Pantau">🔭 Pos Pantau</option>
+            <option value="Puncak">⛰️ Puncak/Punggungan</option>
+            <option value="Sumber Air">💧 Sumber Air</option>
+            <option value="Rehabilitasi">🌱 Rehabilitasi/Tanam</option>
+            <option value="Target SAR">🚨 Target SAR</option>
+            <option value="Bahaya">⚠️ Bahaya/Jurang</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Daftar Kartu Waypoint -->
+      <div id="waypointListContainer" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION BAR (4 TAB RAMAH SENTUHAN JEMPOL ANDROID) -->
+  <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-40 border-t border-[var(--border-color)] grid grid-cols-4 py-1.5 px-1" style="background-color: var(--bg-card);">
+    <button id="navBtn-kompas" onclick="switchMainTab('kompas')" class="flex flex-col items-center justify-center py-1.5 rounded-xl font-bold text-[11px]" style="color: var(--accent-primary); background-color: var(--bg-elevated);">
+      <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <circle cx="12" cy="12" r="10"/>
+        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+      </svg>
+      <span>Kompas</span>
+    </button>
+
+    <button id="navBtn-peta" onclick="switchMainTab('peta')" class="flex flex-col items-center justify-center py-1.5 rounded-xl font-semibold text-[11px]" style="color: var(--text-secondary);">
+      <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
+        <line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>
+      </svg>
+      <span>Peta Grid</span>
+    </button>
+
+    <button id="navBtn-kalkulator" onclick="switchMainTab('kalkulator')" class="flex flex-col items-center justify-center py-1.5 rounded-xl font-semibold text-[11px]" style="color: var(--text-secondary);">
+      <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <rect x="4" y="2" width="16" height="20" rx="2"/>
+        <line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="8.01" y2="10"/><line x1="12" y1="10" x2="12.01" y2="10"/><line x1="16" y1="10" x2="16.01" y2="10"/><line x1="8" y1="14" x2="8.01" y2="14"/><line x1="12" y1="14" x2="12.01" y2="14"/><line x1="16" y1="14" x2="16.01" y2="14"/><line x1="8" y1="18" x2="12" y2="18"/><line x1="16" y1="18" x2="16.01" y2="18"/>
+      </svg>
+      <span>Kalkulator</span>
+    </button>
+
+    <button id="navBtn-waypoint" onclick="switchMainTab('waypoint')" class="flex flex-col items-center justify-center py-1.5 rounded-xl font-semibold text-[11px]" style="color: var(--text-secondary);">
+      <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+      </svg>
+      <span>Waypoint</span>
+    </button>
+  </nav>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL SIMPAN WAYPOINT                                                   -->
+  <!-- ======================================================================= -->
+  <div id="saveWaypointModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-3">
+    <div class="tac-card w-full max-w-md p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-[var(--border-color)] pb-2.5">
+        <h3 class="text-sm font-extrabold" style="color: var(--accent-primary);">Simpan Titik Waypoint</h3>
+        <button onclick="closeSaveWaypointModal()" class="p-1 text-lg font-bold" style="color: var(--text-secondary);">✕</button>
+      </div>
+
+      <div class="space-y-2.5">
+        <div>
+          <label class="text-[11px] font-semibold" style="color: var(--text-secondary);">Nama Titik / Kode Lapangan</label>
+          <input id="modalWpName" type="text" placeholder="Misal: Pos 2 Punggungan Barat" class="tac-input text-sm font-bold" />
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold" style="color: var(--text-secondary);">Kategori Lapangan</label>
+          <select id="modalWpCategory" class="tac-input text-sm font-semibold">
+            <option value="Basecamp">🏕️ Basecamp</option>
+            <option value="Pos Pantau" selected>🔭 Pos Pantau</option>
+            <option value="Puncak">⛰️ Puncak/Punggungan</option>
+            <option value="Sumber Air">💧 Sumber Air</option>
+            <option value="Rehabilitasi">🌱 Titik Rehabilitasi/Tanam</option>
+            <option value="Target SAR">🚨 Target SAR</option>
+            <option value="Bahaya">⚠️ Bahaya/Jurang</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Latitude (DD)</label>
+            <input id="modalWpLat" type="number" step="any" class="tac-input font-mono text-xs" />
+          </div>
+          <div>
+            <label class="text-[10px]" style="color: var(--text-secondary);">Longitude (DD)</label>
+            <input id="modalWpLon" type="number" step="any" class="tac-input font-mono text-xs" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-semibold" style="color: var(--text-secondary);">Catatan Lapangan (Vegetasi, Medan, Situasi)</label>
+          <textarea id="modalWpNote" rows="2" placeholder="Contoh: Kontur terjal, sinyal HT jernih, vegetasi cemara gunung..." class="tac-input text-xs"></textarea>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeSaveWaypointModal()" class="tac-btn-secondary flex-1 py-3 text-xs">Batal</button>
+        <button onclick="confirmSaveWaypoint()" class="tac-btn-primary flex-1 py-3 text-xs">Simpan Waypoint</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL PANDUAN INSTAL DI ANDROID (PWA & APK)                             -->
+  <!-- ======================================================================= -->
+  <div id="installGuideModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-end sm:items-center justify-center p-3">
+    <div class="tac-card w-full max-w-md p-4 space-y-3 shadow-2xl max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-[var(--border-color)] pb-2.5">
+        <h3 class="text-sm font-extrabold" style="color: var(--accent-primary);">Panduan Instal di HP Android</h3>
+        <button onclick="closeInstallModal()" class="p-1 text-lg font-bold" style="color: var(--text-secondary);">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs leading-relaxed">
+        <div class="tac-elevated p-3 space-y-1.5">
+          <div class="font-bold text-sm" style="color: var(--accent-primary);">1. Mode Layar Penuh (PWA / Home Screen)</div>
+          <ol class="list-decimal list-inside space-y-1" style="color: var(--text-secondary);">
+            <li>Buka file atau URL <strong>NAVRAT ID</strong> ini menggunakan <strong>Google Chrome</strong> di HP Android.</li>
+            <li>Ketuk ikon menu <strong>titik tiga (⋮)</strong> di pojok kanan atas Chrome.</li>
+            <li>Pilih <strong>"Tambahkan ke Layar Utama" (Add to Home screen)</strong> atau <strong>"Instal Aplikasi"</strong>.</li>
+            <li>Ikon <strong>NAVRAT ID</strong> akan muncul di laci aplikasi Android dan berjalan layar penuh tanpa bilah browser.</li>
+          </ol>
+        </div>
+
+        <div class="tac-elevated p-3 space-y-1.5">
+          <div class="font-bold text-sm" style="color: var(--accent-secondary);">2. Penggunaan Offline di Gunung / Hutan</div>
+          <p style="color: var(--text-secondary);">
+            • <strong>GPS & Sensor Kompas</strong> tidak membutuhkan kuota internet (bekerja langsung lewat satelit GNSS & magnetometer HP).<br/>
+            • Gunakan layer peta <strong>"Karvak 1km"</strong> pada Tab Peta Grid saat berada di area blank-spot untuk memplot koordinat UTM tanpa internet.<br/>
+            • Semua Waypoint tersimpan otomatis di memori perangkat dan dapat diekspor ke <strong>.GPX</strong> untuk dibuka di <em>AlpineQuest</em> atau <em>OruxMaps</em>.
+          </p>
+        </div>
+
+        <div class="tac-elevated p-3 space-y-1">
+          <div class="font-bold text-sm">3. Konversi ke File .APK Android</div>
+          <p style="color: var(--text-secondary);">
+            File HTML mandiri ini siap dibungkus menjadi APK asli menggunakan <strong>Apache Cordova</strong>, <strong>Capacitor</strong>, atau layanan <em>WebIntoApp / PWABuilder</em> dengan izin <code>ACCESS_FINE_LOCATION</code>.
+          </p>
+        </div>
+      </div>
+
+      <button onclick="closeInstallModal()" class="tac-btn-primary w-full py-3 text-xs">Mengerti, Tutup Panduan</button>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION (Pengganti alert() yang ramah lapangan) -->
+  <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl border border-[var(--accent-primary)] transition-all duration-200 opacity-0 pointer-events-none" style="background-color: var(--bg-elevated); color: var(--text-primary);">
+    Pesan sistem
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT ENGINE: GEODESI WGS84, KOMPAS, LEAFLET, KARVAK & NAVRAT      -->
+  <!-- ======================================================================= -->
+  <script>
+    /***************************************************************************
+     * 1. STATE APLIKASI & DATA DEFAULT LAPANGAN (GUNUNG UNGARAN, JAWA TENGAH)
+     ***************************************************************************/
+    const STORAGE_KEY = 'navrat_id_waypoints_v1';
+
+    const CATEGORY_META = {
+      'Basecamp':     { icon: '🏕️', color: '#16a34a' },
+      'Pos Pantau':   { icon: '🔭', color: '#2563eb' },
+      'Puncak':       { icon: '⛰️', color: '#9333ea' },
+      'Sumber Air':   { icon: '💧', color: '#06b6d4' },
+      'Rehabilitasi': { icon: '🌱', color: '#65a30d' },
+      'Target SAR':   { icon: '🚨', color: '#dc2626' },
+      'Bahaya':       { icon: '⚠️', color: '#d97706' }
+    };
+
+    const appState = {
+      isSimulatedGPS: true,
+      watchId: null,
+      currentPos: {
+        lat: -7.181500,
+        lon: 110.337500,
+        alt: 1842,
+        accuracy: 4.0,
+        speedKmh: 0.0
+      },
+      headingRaw: 45,       // Arah kompas mentah (0-359°)
+      hasDeviceCompass: false,
+      activeTab: 'kompas',
+      activeMapLayer: 'topo',
+      karvakScale: 160,     // Pixel per 1000 meter (1 km) di Kanvas Karvak Offline
+      waypoints: []
+    };
+
+    // Waypoint awal default di kawasan Gunung Ungaran jika localStorage kosong
+    const DEFAULT_WAYPOINTS = [
+      {
+        id: 'wp-init-1',
+        name: 'Basecamp Mawar Ungaran',
+        category: 'Basecamp',
+        lat: -7.193200,
+        lon: 110.345800,
+        note: 'Titik awal pendakian & posko induk SAR, sumber air melimpah.',
+        createdAt: '2026-12-20 06:30'
+      },
+      {
+        id: 'wp-init-2',
+        name: 'Pos 2 Punggungan Barat',
+        category: 'Pos Pantau',
+        lat: -7.181500,
+        lon: 110.337500,
+        note: 'Area terbuka untuk orientasi medan & pemantauan titik asap.',
+        createdAt: '2026-12-20 08:15'
+      },
+      {
+        id: 'wp-init-3',
+        name: 'Puncak Botak Ungaran',
+        category: 'Puncak',
+        lat: -7.166380,
+        lon: 110.349780,
+        note: 'Titik triangulasi utama 2050 mdpl, pandangan 360 derajat.',
+        createdAt: '2026-12-20 10:05'
+      },
+      {
+        id: 'wp-init-4',
+        name: 'Blok Rehabilitasi Lereng Selatan',
+        category: 'Rehabilitasi',
+        lat: -7.187180,
+        lon: 110.329830,
+        note: 'Plot pemantauan tegakan pohon endemik & pemulihan DAS.',
+        createdAt: '2026-12-20 11:20'
+      }
+    ];
+
+    /***************************************************************************
+     * 2. FUNGSI GEODESI WGS84 AKURAT (LAT/LON <-> UTM, DMS, HAVERSINE, AZIMUTH)
+     ***************************************************************************/
+    const WGS84 = {
+      a: 6378137.0,               // Semi-major axis (meter)
+      f: 1 / 298.257223563,       // Flattening
+      k0: 0.9996                  // Scale factor UTM
+    };
+    WGS84.e2 = 2 * WGS84.f - WGS84.f * WGS84.f;
+    WGS84.ep2 = WGS84.e2 / (1 - WGS84.e2);
+
+    // Huruf Latitude Band MGRS/UTM (C sampai X, tanpa I dan O)
+    function getUtmBandLetter(lat) {
+      if (lat < -80 || lat > 84) return 'Z';
+      const bands = 'CDEFGHJKLMNPQRSTUVWX';
+      const idx = Math.floor((lat + 80) / 8);
+      return bands[Math.min(idx, bands.length - 1)];
+    }
+
+    /**
+     * Konversi Latitude & Longitude (WGS84) ke Koordinat UTM (Zone, Band, Easting, Northing)
+     */
+    function latLonToUTM(lat, lon) {
+      const latRad = lat * Math.PI / 180;
+      const lonRad = lon * Math.PI / 180;
+
+      const zoneNumber = Math.floor((lon + 180) / 6) + 1;
+      const lonOrigin = (zoneNumber - 1) * 6 - 180 + 3; // Central meridian
+      const lonOriginRad = lonOrigin * Math.PI / 180;
+
+      const band = getUtmBandLetter(lat);
+      const e2 = WGS84.e2;
+      const ep2 = WGS84.ep2;
+      const a = WGS84.a;
+      const k0 = WGS84.k0;
+
+      const N = a / Math.sqrt(1 - e2 * Math.sin(latRad) * Math.sin(latRad));
+      const T = Math.tan(latRad) * Math.tan(latRad);
+      const C = ep2 * Math.cos(latRad) * Math.cos(latRad);
+      const A = Math.cos(latRad) * (lonRad - lonOriginRad);
+
+      const M = a * (
+        (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * Math.pow(e2, 3) / 256) * latRad
+        - (3 * e2 / 8 + 3 * e2 * e2 / 32 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(2 * latRad)
+        + (15 * e2 * e2 / 256 + 45 * Math.pow(e2, 3) / 1024) * Math.sin(4 * latRad)
+        - (35 * Math.pow(e2, 3) / 3072) * Math.sin(6 * latRad)
+      );
+
+      const easting = k0 * N * (
+        A + (1 - T + C) * Math.pow(A, 3) / 6
+        + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * Math.pow(A, 5) / 120
+      ) + 500000.0;
+
+      let northing = k0 * (
+        M + N * Math.tan(latRad) * (
+          A * A / 2
+          + (5 - T + 9 * C + 4 * C * C) * Math.pow(A, 4) / 24
+          + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * Math.pow(A, 6) / 720
+        )
+      );
+
+      // False northing untuk belahan bumi selatan (Indonesia bagian selatan khatulistiwa)
+      if (lat < 0) {
+        northing += 10000000.0;
+      }
+
+      return {
+        zoneNumber,
+        band,
+        zoneStr: `${zoneNumber}${band}`,
+        easting,
+        northing,
+        isSouthern: lat < 0
+      };
+    }
+
+    /**
+     * Konversi Koordinat UTM (ZoneStr misal "49M" atau "49S", Easting, Northing) ke Lat/Lon WGS84
+     */
+    function utmToLatLon(zoneStr, easting, northing) {
+      const cleanZone = String(zoneStr).trim().toUpperCase();
+      const match = cleanZone.match(/^(\d{1,2})([A-Z]?)$/);
+      if (!match) throw new Error('Format Zona UTM tidak valid (contoh: 49M)');
+
+      const zoneNumber = parseInt(match[1], 10);
+      const letter = match[2] || 'M';
+      // Huruf C-M berada di Selatan Khatulistiwa, atau 'S' eksplisit jika user menulis 49S
+      const isSouthern = (letter === 'S' && northing > 5000000) || (letter >= 'C' && letter <= 'M');
+
+      const a = WGS84.a;
+      const e2 = WGS84.e2;
+      const ep2 = WGS84.ep2;
+      const k0 = WGS84.k0;
+      const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+
+      const x = easting - 500000.0;
+      const y = isSouthern ? (northing - 10000000.0) : northing;
+
+      const lonOrigin = (zoneNumber - 1) * 6 - 180 + 3;
+      const M = y / k0;
+      const mu = M / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * Math.pow(e2, 3) / 256));
+
+      const phi1Rad = mu
+        + (3 * e1 / 2 - 27 * Math.pow(e1, 3) / 32) * Math.sin(2 * mu)
+        + (21 * e1 * e1 / 16 - 55 * Math.pow(e1, 4) / 32) * Math.sin(4 * mu)
+        + (151 * Math.pow(e1, 3) / 96) * Math.sin(6 * mu)
+        + (1097 * Math.pow(e1, 4) / 512) * Math.sin(8 * mu);
+
+      const N1 = a / Math.sqrt(1 - e2 * Math.sin(phi1Rad) * Math.sin(phi1Rad));
+      const T1 = Math.tan(phi1Rad) * Math.tan(phi1Rad);
+      const C1 = ep2 * Math.cos(phi1Rad) * Math.cos(phi1Rad);
+      const R1 = a * (1 - e2) / Math.pow(1 - e2 * Math.sin(phi1Rad) * Math.sin(phi1Rad), 1.5);
+      const D = x / (N1 * k0);
+
+      const latRad = phi1Rad - (N1 * Math.tan(phi1Rad) / R1) * (
+        D * D / 2
+        - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * Math.pow(D, 4) / 24
+        + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * Math.pow(D, 6) / 720
+      );
+
+      const lonRad = (
+        D
+        - (1 + 2 * T1 + C1) * Math.pow(D, 3) / 6
+        + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * Math.pow(D, 5) / 120
+      ) / Math.cos(phi1Rad);
+
+      return {
+        lat: latRad * 180 / Math.PI,
+        lon: lonOrigin + (lonRad * 180 / Math.PI)
+      };
+    }
+
+    /**
+     * Format Decimal Degrees ke DMS (Derajat, Menit, Detik)
+     */
+    function formatDMS(lat, lon) {
+      const toPart = (val, posHem, negHem) => {
+        const hem = val >= 0 ? posHem : negHem;
+        const abs = Math.abs(val);
+        const deg = Math.floor(abs);
+        const minFloat = (abs - deg) * 60;
+        const min = Math.floor(minFloat);
+        const sec = ((minFloat - min) * 60).toFixed(1);
+        return `${String(deg).padStart(2, '0')}° ${String(min).padStart(2, '0')}' ${String(sec).padStart(4, '0')}" ${hem}`;
+      };
+      return `${toPart(lat, 'N', 'S')},  ${toPart(lon, 'E', 'W')}`;
+    }
+
+    function decomposeDMS(val, isLat) {
+      const hem = val >= 0 ? (isLat ? 'N' : 'E') : (isLat ? 'S' : 'W');
+      const abs = Math.abs(val);
+      const deg = Math.floor(abs);
+      const minFloat = (abs - deg) * 60;
+      const min = Math.floor(minFloat);
+      const sec = Number(((minFloat - min) * 60).toFixed(2));
+      return { deg, min, sec, hem };
+    }
+
+    /**
+     * Jarak Geodesik Haversine (meter) & Forward Azimuth (0-360 derajat) antara dua koordinat DD
+     */
+    function calcGeodesicDistanceAndAzimuth(lat1, lon1, lat2, lon2) {
+      const R = 6371008.8; // Radius rata-rata bumi WGS84 (meter)
+      const phi1 = lat1 * Math.PI / 180;
+      const phi2 = lat2 * Math.PI / 180;
+      const dPhi = (lat2 - lat1) * Math.PI / 180;
+      const dLam = (lon2 - lon1) * Math.PI / 180;
+
+      const a = Math.sin(dPhi / 2) ** 2 + Math.cos(phi1) * Math.cos(phi2) * Math.sin(dLam / 2) ** 2;
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      const distance = R * c;
+
+      const y = Math.sin(dLam) * Math.cos(phi2);
+      const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLam);
+      const brng = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+
+      return { distance, azimuth: brng };
+    }
+
+    /**
+     * Proyeksi Titik Tujuan dari Titik Awal + Azimuth (°) + Jarak (meter)
+     */
+    function projectDestinationPoint(lat1, lon1, azimuthDeg, distanceMeters) {
+      const R = 6371008.8;
+      const delta = distanceMeters / R;
+      const theta = azimuthDeg * Math.PI / 180;
+      const phi1 = lat1 * Math.PI / 180;
+      const lam1 = lon1 * Math.PI / 180;
+
+      const phi2 = Math.asin(
+        Math.sin(phi1) * Math.cos(delta) + Math.cos(phi1) * Math.sin(delta) * Math.cos(theta)
+      );
+      const lam2 = lam1 + Math.atan2(
+        Math.sin(theta) * Math.sin(delta) * Math.cos(phi1),
+        Math.cos(delta) - Math.sin(phi1) * Math.sin(phi2)
+      );
+
+      return {
+        lat: phi2 * 180 / Math.PI,
+        lon: ((lam2 * 180 / Math.PI + 540) % 360) - 180
+      };
+    }
+
+    function normalizeAngle(deg) {
+      return ((deg % 360) + 360) % 360;
+    }
+
+    function calcBackAzimuth(az) {
+      return normalizeAngle(az + 180);
+    }
+
+    function getCardinal8(deg) {
+      const dirs = ['U (N)', 'TL (NE)', 'T (E)', 'TG (SE)', 'S (S)', 'BD (SW)', 'B (W)', 'BL (NW)'];
+      const idx = Math.round(normalizeAngle(deg) / 45) % 8;
+      return dirs[idx];
+    }
+
+    /***************************************************************************
+     * 3. UTILITAS UI, TEMA MALAM CAHAYA MERAH, & NAVIGASI TAB
+     ***************************************************************************/
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.classList.remove('opacity-0');
+      box.classList.add('opacity-100');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        box.classList.remove('opacity-100');
+        box.classList.add('opacity-0');
+      }, 2600);
+    }
+
+    function toggleNightVision() {
+      document.body.classList.toggle('red-night-mode');
+      const active = document.body.classList.contains('red-night-mode');
+      showToast(active ? 'Mode Malam Cahaya Merah AKTIF' : 'Mode Tactical Dark Olive AKTIF');
+      if (appState.activeMapLayer === 'offline') renderKarvakCanvas();
+    }
+
+    function switchMainTab(tabName) {
+      appState.activeTab = tabName;
+      ['kompas', 'peta', 'kalkulator', 'waypoint'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`navBtn-${t}`);
+        if (t === tabName) {
+          sec.classList.remove('hidden');
+          btn.style.color = 'var(--accent-primary)';
+          btn.style.backgroundColor = 'var(--bg-elevated)';
+        } else {
+          sec.classList.add('hidden');
+          btn.style.color = 'var(--text-secondary)';
+          btn.style.backgroundColor = 'transparent';
+        }
+      });
+
+      if (tabName === 'peta') {
+        setTimeout(() => {
+          if (leafletMap) leafletMap.invalidateSize();
+          if (appState.activeMapLayer === 'offline') renderKarvakCanvas();
+        }, 80);
+      }
+    }
+
+    function switchCalcSubTab(sub) {
+      ['resection', 'intersection', 'converter'].forEach(s => {
+        const panel = document.getElementById(`calcPanel-${s}`);
+        const btn = document.getElementById(`subCalcBtn-${s}`);
+        if (s === sub) {
+          panel.classList.remove('hidden');
+          btn.classList.add('bg-lime-500/20', 'border-[var(--accent-primary)]');
+          btn.classList.remove('border-transparent');
+        } else {
+          panel.classList.add('hidden');
+          btn.classList.remove('bg-lime-500/20', 'border-[var(--accent-primary)]');
+          btn.classList.add('border-transparent');
+        }
+      });
+    }
+
+    /***************************************************************************
+     * 4. PELACAKAN GPS REAL-TIME & MODE SIMULASI GUNUNG UNGARAN
+     ***************************************************************************/
+    function startGpsTracking() {
+      if (appState.isSimulatedGPS) {
+        if (appState.watchId !== null) {
+          navigator.geolocation.clearWatch(appState.watchId);
+          appState.watchId = null;
+        }
+        document.getElementById('gpsModeBadge').textContent = 'SIMULASI';
+        document.getElementById('gpsStatusText').textContent = 'Simulasi: Gn. Ungaran, Jateng';
+        document.getElementById('btnToggleGpsMode').textContent = 'Gunakan GPS HP';
+        document.getElementById('gpsPulseDot').className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+
+        appState.currentPos = {
+          lat: -7.181500,
+          lon: 110.337500,
+          alt: 1842,
+          accuracy: 4.0,
+          speedKmh: 0.0
+        };
+        updatePositionDisplays();
+        return;
+      }
+
+      if (!('geolocation' in navigator)) {
+        showToast('Perangkat tidak mendukung Geolocation GPS.');
+        appState.isSimulatedGPS = true;
+        startGpsTracking();
+        return;
+      }
+
+      document.getElementById('gpsModeBadge').textContent = 'GPS LIVE';
+      document.getElementById('gpsStatusText').textContent = 'Mencari satelit GNSS...';
+      document.getElementById('btnToggleGpsMode').textContent = 'Mode Simulasi';
+      document.getElementById('gpsPulseDot').className = 'w-2.5 h-2.5 rounded-full bg-lime-400 animate-ping';
+
+      appState.watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const { latitude, longitude, altitude, accuracy, speed } = pos.coords;
+          appState.currentPos = {
+            lat: latitude,
+            lon: longitude,
+            alt: altitude !== null ? Math.round(altitude) : null,
+            accuracy: accuracy ? accuracy.toFixed(1) : '—',
+            speedKmh: speed !== null ? (speed * 3.6).toFixed(1) : '0.0'
+          };
+          document.getElementById('gpsStatusText').textContent = 'Sinyal Satelit Terkunci (GNSS)';
+          document.getElementById('gpsPulseDot').className = 'w-2.5 h-2.5 rounded-full bg-lime-500';
+          updatePositionDisplays();
+        },
+        (err) => {
+          showToast(`GPS Error (${err.code}): Beralih ke Simulasi`);
+          appState.isSimulatedGPS = true;
+          startGpsTracking();
+        },
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+      );
+    }
+
+    function toggleGpsSimulation() {
+      appState.isSimulatedGPS = !appState.isSimulatedGPS;
+      startGpsTracking();
+      showToast(appState.isSimulatedGPS ? 'Mode Simulasi GPS Aktif' : 'Melacak Satelit GPS Perangkat...');
+    }
+
+    function updatePositionDisplays() {
+      const { lat, lon, alt, accuracy, speedKmh } = appState.currentPos;
+      const utm = latLonToUTM(lat, lon);
+
+      document.getElementById('gpsAccuracy').textContent = `± ${accuracy} m`;
+      document.getElementById('gpsAltitude').textContent = alt !== null ? `${alt.toLocaleString('id-ID')} mdpl` : 'N/A';
+      document.getElementById('gpsSpeed').textContent = `${speedKmh} km/j`;
+
+      document.getElementById('dispUTM').textContent =
+        `${utm.zoneStr}  ${String(Math.round(utm.easting)).padStart(7, '0')} mE  ${String(Math.round(utm.northing)).padStart(7, '0')} mN`;
+      document.getElementById('dispUtmZoneBadge').textContent = utm.zoneStr;
+      document.getElementById('dispDMS').textContent = formatDMS(lat, lon);
+      document.getElementById('dispDD').textContent = `${lat.toFixed(6)}°,  ${lon.toFixed(6)}°`;
+
+      // Perbarui marker posisi user di peta jika sudah terinisialisasi
+      updateUserMapMarker();
+      if (appState.activeMapLayer === 'offline') renderKarvakCanvas();
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    function copyCurrentCoordReport() {
+      const { lat, lon, alt, accuracy } = appState.currentPos;
+      const utm = latLonToUTM(lat, lon);
+      const report =
+        `[LAPORAN POSISI NAVRAT ID]\n` +
+        `UTM: ${utm.zoneStr} ${Math.round(utm.easting)} mE ${Math.round(utm.northing)} mN\n` +
+        `DMS: ${formatDMS(lat, lon)}\n` +
+        `DD : ${lat.toFixed(6)}, ${lon.toFixed(6)}\n` +
+        `Elevasi: ${alt ?? '-'} mdpl (±${accuracy}m)`;
+      copyTextFallback(report);
+      showToast('Laporan koordinat disalin ke clipboard!');
+    }
+
+    /***************************************************************************
+     * 5. KOMPAS BIDIK DIGITAL (SVG DIAL, SENSOR ORIENTATION & DEKLINASI)
+     ***************************************************************************/
+    function buildCompassDialGraphics() {
+      const container = document.getElementById('compassTicks');
+      let svgHTML = '';
+
+      for (let deg = 0; deg < 360; deg += 5) {
+        const rad = (deg - 90) * Math.PI / 180;
+        const isMajor = deg % 30 === 0;
+        const isCard = deg % 90 === 0;
+        const rOuter = 132;
+        const rInner = isCard ? 114 : (isMajor ? 118 : 125);
+
+        const x1 = 150 + rOuter * Math.cos(rad);
+        const y1 = 150 + rOuter * Math.sin(rad);
+        const x2 = 150 + rInner * Math.cos(rad);
+        const y2 = 150 + rInner * Math.sin(rad);
+
+        const strokeColor = deg === 0 ? '#ef4444' : (isMajor ? 'var(--text-primary)' : 'var(--text-secondary)');
+        const strokeWidth = isCard ? 2.5 : (isMajor ? 1.8 : 1);
+
+        svgHTML += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />`;
+
+        if (isMajor) {
+          const rText = 100;
+          const tx = 150 + rText * Math.cos(rad);
+          const ty = 150 + rText * Math.sin(rad);
+
+          let label = String(deg);
+          let fill = 'var(--text-secondary)';
+          let fontSize = '10';
+          let fontWeight = '700';
+
+          if (deg === 0)   { label = 'U'; fill = '#ef4444'; fontSize = '15'; fontWeight = '800'; }
+          if (deg === 90)  { label = 'T'; fill = 'var(--accent-primary)'; fontSize = '14'; fontWeight = '800'; }
+          if (deg === 180) { label = 'S'; fill = 'var(--text-primary)'; fontSize = '14'; fontWeight = '800'; }
+          if (deg === 270) { label = 'B'; fill = 'var(--accent-primary)'; fontSize = '14'; fontWeight = '800'; }
+
+          svgHTML += `<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" fill="${fill}" font-size="${fontSize}" font-weight="${fontWeight}" font-family="JetBrains Mono, monospace" text-anchor="middle" dominant-baseline="central" transform="rotate(${deg}, ${tx.toFixed(1)}, ${ty.toFixed(1)})">${label}</text>`;
+        }
+      }
+      container.innerHTML = svgHTML;
+    }
+
+    function setManualHeading(val) {
+      appState.headingRaw = normalizeAngle(parseFloat(val) || 0);
+      document.getElementById('sliderAzimuthLabel').textContent = `${Math.round(appState.headingRaw)}°`;
+      updateCompassUI();
+    }
+
+    function updateCompassUI() {
+      const declination = parseFloat(document.getElementById('magneticDeclination').value) || 0;
+      const trueAzimuth = normalizeAngle(appState.headingRaw + declination);
+      const backAz = calcBackAzimuth(trueAzimuth);
+      const mils = Math.round((trueAzimuth / 360) * 6400);
+
+      document.getElementById('valAzimuth').textContent = `${String(Math.round(trueAzimuth)).padStart(3, '0')}°`;
+      document.getElementById('valBackAzimuth').textContent = `${String(Math.round(backAz)).padStart(3, '0')}°`;
+      document.getElementById('valMils').textContent = String(mils).padStart(4, '0');
+      document.getElementById('valCardinal').textContent = getCardinal8(trueAzimuth);
+
+      // Putar mawar kompas berlawanan arah hadap agar garis bidik atas menunjuk azimuth
+      const dial = document.getElementById('compassDial');
+      dial.style.transform = `rotate(${-trueAzimuth}deg)`;
+    }
+
+    function handleOrientationEvent(event) {
+      let heading = null;
+      if (typeof event.webkitCompassHeading !== 'undefined') {
+        heading = event.webkitCompassHeading;
+      } else if (event.alpha !== null) {
+        heading = 360 - event.alpha;
+      }
+      if (heading !== null && !isNaN(heading)) {
+        appState.hasDeviceCompass = true;
+        appState.headingRaw = normalizeAngle(heading);
+        document.getElementById('manualAzimuthSlider').value = Math.round(appState.headingRaw);
+        document.getElementById('sliderAzimuthLabel').textContent = `${Math.round(appState.headingRaw)}°`;
+        document.getElementById('compassSensorStatus').textContent = 'Sensor Magnetometer Aktif (Live)';
+        updateCompassUI();
+      }
+    }
+
+    function requestCompassSensor() {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission()
+          .then(state => {
+            if (state === 'granted') {
+              window.addEventListener('deviceorientation', handleOrientationEvent, true);
+              showToast('Izin sensor kompas diberikan!');
+            } else {
+              showToast('Izin sensor ditolak. Gunakan slider manual.');
+            }
+          })
+          .catch(() => showToast('Sensor tidak tersedia pada browser ini.'));
+      } else if ('ondeviceorientationabsolute' in window) {
+        window.addEventListener('deviceorientationabsolute', handleOrientationEvent, true);
+        showToast('Mendengarkan sensor kompas absolut...');
+      } else if ('ondeviceorientation' in window) {
+        window.addEventListener('deviceorientation', handleOrientationEvent, true);
+        showToast('Mendengarkan sensor kompas perangkat...');
+      } else {
+        showToast('Perangkat tanpa sensor magnetometer. Gunakan slider manual.');
+      }
+    }
+
+    /***************************************************************************
+     * 6. PETA INTERAKTIF LEAFLET.JS & MODE KARVAK GRID OFFLINE (1x1 KM)
+     ***************************************************************************/
+    let leafletMap = null;
+    let baseLayers = {};
+    let userLocationMarker = null;
+    let waypointLayerGroup = null;
+    let plottingLayerGroup = null;
+    let lastPlottedLine = null; // Menyimpan garis plot untuk digambar ulang di Karvak Offline
+
+    function initLeafletMap() {
+      const { lat, lon } = appState.currentPos;
+      leafletMap = L.map('leafletMap', {
+        zoomControl: false,
+        attributionControl: true
+      }).setView([lat, lon], 14);
+
+      L.control.zoom({ position: 'bottomright' }).addTo(leafletMap);
+
+      baseLayers = {
+        topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+          maxZoom: 17,
+          attribution: '© OpenTopoMap'
+        }),
+        osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '© OpenStreetMap'
+        }),
+        sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 18,
+          attribution: '© Esri World Imagery'
+        })
+      };
+
+      baseLayers.topo.addTo(leafletMap);
+
+      waypointLayerGroup = L.layerGroup().addTo(leafletMap);
+      plottingLayerGroup = L.layerGroup().addTo(leafletMap);
+
+      updateUserMapMarker();
+
+      // Event ketuk peta untuk membaca koordinat UTM & DD
+      leafletMap.on('click', (e) => {
+        const cLat = e.latlng.lat;
+        const cLon = e.latlng.lng;
+        const utm = latLonToUTM(cLat, cLon);
+        document.getElementById('mapClickInfo').textContent =
+          `${utm.zoneStr} ${Math.round(utm.easting)}E ${Math.round(utm.northing)}N`;
+        document.getElementById('plotStartLat').value = cLat.toFixed(6);
+        document.getElementById('plotStartLon').value = cLon.toFixed(6);
+      });
+    }
+
+    function switchMapLayer(layerKey) {
+      appState.activeMapLayer = layerKey;
+      ['topo', 'osm', 'sat', 'offline'].forEach(k => {
+        const btn = document.getElementById(`layerBtn-${k}`);
+        if (k === layerKey) {
+          btn.classList.add('border-[var(--accent-primary)]', 'bg-lime-500/20');
+          btn.style.backgroundColor = '';
+        } else {
+          btn.classList.remove('border-[var(--accent-primary)]', 'bg-lime-500/20');
+          btn.style.backgroundColor = 'var(--bg-elevated)';
+        }
+      });
+
+      const mapDiv = document.getElementById('leafletMap');
+      const offlineDiv = document.getElementById('offlineGridContainer');
+
+      if (layerKey === 'offline') {
+        mapDiv.classList.add('hidden');
+        offlineDiv.classList.remove('hidden');
+        renderKarvakCanvas();
+        showToast('Mode Peta Karvak 1x1 km Offline Aktif');
+      } else {
+        offlineDiv.classList.add('hidden');
+        mapDiv.classList.remove('hidden');
+        Object.values(baseLayers).forEach(l => leafletMap.removeLayer(l));
+        baseLayers[layerKey].addTo(leafletMap);
+        leafletMap.invalidateSize();
+      }
+    }
+
+    function updateUserMapMarker() {
+      if (!leafletMap) return;
+      const { lat, lon } = appState.currentPos;
+
+      const userIcon = L.divIcon({
+        className: '',
+        html: `<div style="width:18px;height:18px;border-radius:999px;background:#84cc16;border:3px solid #ffffff;box-shadow:0 0 12px #84cc16;"></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+
+      if (!userLocationMarker) {
+        userLocationMarker = L.marker([lat, lon], { icon: userIcon }).addTo(leafletMap);
+        userLocationMarker.bindPopup('<b>Posisi Anda Saat Ini</b>');
+      } else {
+        userLocationMarker.setLatLng([lat, lon]);
+      }
+    }
+
+    function centerMapOnMe() {
+      const { lat, lon } = appState.currentPos;
+      if (appState.activeMapLayer === 'offline') {
+        renderKarvakCanvas();
+      } else if (leafletMap) {
+        leafletMap.setView([lat, lon], 15);
+      }
+      showToast('Peta dipusatkan ke posisi Anda');
+    }
+
+    function renderWaypointsOnMap() {
+      if (!waypointLayerGroup) return;
+      waypointLayerGroup.clearLayers();
+
+      appState.waypoints.forEach(wp => {
+        const meta = CATEGORY_META[wp.category] || { icon: '📍', color: '#84cc16' };
+        const utm = latLonToUTM(wp.lat, wp.lon);
+
+        const pinIcon = L.divIcon({
+          className: '',
+          html: `<div class="custom-wp-pin" style="width:30px;height:30px;background:${meta.color};">${meta.icon}</div>`,
+          iconSize: [30, 30],
+          iconAnchor: [15, 15]
+        });
+
+        const marker = L.marker([wp.lat, wp.lon], { icon: pinIcon });
+        marker.bindPopup(`
+          <div style="font-family:Inter,sans-serif;min-width:170px;color:#111;">
+            <div style="font-weight:800;font-size:13px;">${meta.icon} ${wp.name}</div>
+            <div style="font-size:11px;color:#444;margin-bottom:4px;">${wp.category}</div>
+            <div style="font-family:monospace;font-size:11px;background:#f1f5f9;padding:3px 5px;border-radius:4px;">
+              ${utm.zoneStr} ${Math.round(utm.easting)}E ${Math.round(utm.northing)}N
+            </div>
+            ${wp.note ? `<div style="font-size:11px;margin-top:4px;">${wp.note}</div>` : ''}
+          </div>
+        `);
+        marker.addTo(waypointLayerGroup);
+      });
+
+      if (appState.activeMapLayer === 'offline') {
+        renderKarvakCanvas();
+      }
+    }
+
+    /**
+     * Kanvas Peta Kertas / Karvak Offline 1x1 km UTM WGS84 (Bekerja 100% Tanpa Internet)
+     */
+    function zoomKarvak(factor) {
+      appState.karvakScale = Math.max(60, Math.min(400, appState.karvakScale * factor));
+      renderKarvakCanvas();
+    }
+
+    function renderKarvakCanvas() {
+      const canvas = document.getElementById('karvakCanvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width || 360;
+      canvas.height = rect.height || 360;
+
+      const ctx = canvas.getContext('2d');
+      const isNight = document.body.classList.contains('red-night-mode');
+
+      ctx.fillStyle = isNight ? '#0d0000' : '#121710';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const centerUTM = latLonToUTM(appState.currentPos.lat, appState.currentPos.lon);
+      const pxPerMeter = appState.karvakScale / 1000.0; // Skala pixel per meter
+
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+
+      // Hitung batas Easting & Northing yang terlihat
+      const halfWidthMeters = cx / pxPerMeter;
+      const halfHeightMeters = cy / pxPerMeter;
+
+      const minE = Math.floor((centerUTM.easting - halfWidthMeters) / 1000) * 1000;
+      const maxE = Math.ceil((centerUTM.easting + halfWidthMeters) / 1000) * 1000;
+      const minN = Math.floor((centerUTM.northing - halfHeightMeters) / 1000) * 1000;
+      const maxN = Math.ceil((centerUTM.northing + halfHeightMeters) / 1000) * 1000;
+
+      // Gambar Garis Grid Vertikal (Easting per 1000m / 1 Karvak)
+      ctx.font = '10px JetBrains Mono, monospace';
+      for (let e = minE; e <= maxE; e += 1000) {
+        const x = cx + (e - centerUTM.easting) * pxPerMeter;
+        ctx.strokeStyle = isNight ? '#3d0808' : '#2a3624';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+
+        // Nomor Garis Karvak (2 digit ribuan seperti peta RBI)
+        const gridLabel = String(Math.floor((e % 100000) / 1000)).padStart(2, '0');
+        ctx.fillStyle = isNight ? '#b82828' : '#8ba37b';
+        ctx.fillText(gridLabel, x + 3, canvas.height - 6);
+      }
+
+      // Gambar Garis Grid Horizontal (Northing per 1000m / 1 Karvak)
+      for (let n = minN; n <= maxN; n += 1000) {
+        const y = cy - (n - centerUTM.northing) * pxPerMeter;
+        ctx.strokeStyle = isNight ? '#3d0808' : '#2a3624';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+
+        const gridLabel = String(Math.floor((n % 100000) / 1000)).padStart(2, '0');
+        ctx.fillStyle = isNight ? '#b82828' : '#8ba37b';
+        ctx.fillText(gridLabel, 6, y - 3);
+      }
+
+      // Gambar Garis Plot Azimuth jika ada
+      if (lastPlottedLine) {
+        const u1 = latLonToUTM(lastPlottedLine.lat1, lastPlottedLine.lon1);
+        const u2 = latLonToUTM(lastPlottedLine.lat2, lastPlottedLine.lon2);
+        const x1 = cx + (u1.easting - centerUTM.easting) * pxPerMeter;
+        const y1 = cy - (u1.northing - centerUTM.northing) * pxPerMeter;
+        const x2 = cx + (u2.easting - centerUTM.easting) * pxPerMeter;
+        const y2 = cy - (u2.northing - centerUTM.northing) * pxPerMeter;
+
+        ctx.strokeStyle = isNight ? '#ff5555' : '#f59e0b';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Gambar Waypoint pada Karvak
+      appState.waypoints.forEach(wp => {
+        const u = latLonToUTM(wp.lat, wp.lon);
+        const wx = cx + (u.easting - centerUTM.easting) * pxPerMeter;
+        const wy = cy - (u.northing - centerUTM.northing) * pxPerMeter;
+
+        ctx.fillStyle = isNight ? '#ff2a2a' : '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(wx, wy, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = isNight ? '#ff6b6b' : '#eef2eb';
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.fillText(wp.name, wx + 8, wy + 3);
+      });
+
+      // Gambar Posisi Saya di Tengah
+      ctx.fillStyle = isNight ? '#ff1a1a' : '#84cc16';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    /***************************************************************************
+     * 7. ALAT PLOT AZIMUTH & JARAK + UKUR ANTAR DUA TITIK
+     ***************************************************************************/
+    function fillPlotStartFromGPS() {
+      document.getElementById('plotStartLat').value = appState.currentPos.lat.toFixed(6);
+      document.getElementById('plotStartLon').value = appState.currentPos.lon.toFixed(6);
+      showToast('Titik awal diisi dari posisi GPS saat ini');
+    }
+
+    function executePlotAzimuthDistance(alsoSaveWaypoint) {
+      const lat1 = parseFloat(document.getElementById('plotStartLat').value);
+      const lon1 = parseFloat(document.getElementById('plotStartLon').value);
+      const az = parseFloat(document.getElementById('plotAzimuth').value);
+      const dist = parseFloat(document.getElementById('plotDistance').value);
+
+      if (isNaN(lat1) || isNaN(lon1) || isNaN(az) || isNaN(dist) || dist <= 0) {
+        showToast('Lengkapi koordinat awal, azimuth, dan jarak (> 0m).');
+        return;
+      }
+
+      const dest = projectDestinationPoint(lat1, lon1, az, dist);
+      const destUtm = latLonToUTM(dest.lat, dest.lon);
+
+      lastPlottedLine = { lat1, lon1, lat2: dest.lat, lon2: dest.lon };
+
+      if (plottingLayerGroup) {
+        plottingLayerGroup.clearLayers();
+        L.polyline([[lat1, lon1], [dest.lat, dest.lon]], {
+          color: '#f59e0b',
+          weight: 3.5,
+          dashArray: '8, 6'
+        }).addTo(plottingLayerGroup);
+
+        L.circleMarker([dest.lat, dest.lon], {
+          radius: 8,
+          color: '#ffffff',
+          fillColor: '#f59e0b',
+          fillOpacity: 1
+        }).bindPopup(`<b>Titik Proyeksi (${az}° / ${dist}m)</b><br/>${destUtm.zoneStr} ${Math.round(destUtm.easting)}E ${Math.round(destUtm.northing)}N`).addTo(plottingLayerGroup);
+
+        if (appState.activeMapLayer !== 'offline') {
+          leafletMap.fitBounds([[lat1, lon1], [dest.lat, dest.lon]], { padding: [40, 40] });
+        } else {
+          renderKarvakCanvas();
+        }
+      }
+
+      const resBox = document.getElementById('plotResultBox');
+      resBox.classList.remove('hidden');
+      resBox.innerHTML = `
+        <div class="font-bold" style="color:var(--accent-primary);">HASIL PROYEKSI TITIK TUJUAN:</div>
+        <div>UTM : ${destUtm.zoneStr} ${Math.round(destUtm.easting)} mE ${Math.round(destUtm.northing)} mN</div>
+        <div>DD  : ${dest.lat.toFixed(6)}, ${dest.lon.toFixed(6)}</div>
+        <div>Back-Azimuth Kembali: ${Math.round(calcBackAzimuth(az))}°</div>
+      `;
+
+      if (alsoSaveWaypoint) {
+        openSaveWaypointModal({
+          name: `Plot ${Math.round(az)}° (${Math.round(dist)}m)`,
+          category: 'Pos Pantau',
+          lat: dest.lat,
+          lon: dest.lon,
+          note: `Hasil proyeksi Azimuth ${az}° jarak ${dist} meter.`
+        });
+      } else {
+        showToast('Garis bidik & titik tujuan diplot ke peta');
+      }
+    }
+
+    function calculateTwoPointsMeasure() {
+      const p1Val = document.getElementById('measurePoint1').value;
+      const p2Val = document.getElementById('measurePoint2').value;
+      const p1 = resolvePointSelectorValue(p1Val);
+      const p2 = resolvePointSelectorValue(p2Val);
+
+      if (!p1 || !p2) {
+        showToast('Pilih kedua titik yang valid.');
+        return;
+      }
+
+      const { distance, azimuth } = calcGeodesicDistanceAndAzimuth(p1.lat, p1.lon, p2.lat, p2.lon);
+      const backAz = calcBackAzimuth(azimuth);
+
+      if (plottingLayerGroup) {
+        plottingLayerGroup.clearLayers();
+        L.polyline([[p1.lat, p1.lon], [p2.lat, p2.lon]], {
+          color: '#84cc16',
+          weight: 3.5
+        }).addTo(plottingLayerGroup);
+        if (appState.activeMapLayer !== 'offline') {
+          leafletMap.fitBounds([[p1.lat, p1.lon], [p2.lat, p2.lon]], { padding: [45, 45] });
+        }
+      }
+
+      const box = document.getElementById('measureResultBox');
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div>Jarak Datar : <strong style="color:var(--accent-primary);">${distance >= 1000 ? (distance/1000).toFixed(2) + ' km' : Math.round(distance) + ' meter'}</strong> (${Math.round(distance)} m)</div>
+        <div>Azimuth (1 → 2) : <strong>${azimuth.toFixed(1)}°</strong> (${getCardinal8(azimuth)})</div>
+        <div>Back-Azimuth (2 → 1) : <strong>${backAz.toFixed(1)}°</strong></div>
+      `;
+    }
+
+    /***************************************************************************
+     * 8. KALKULATOR NAVRAT: RESECTION, INTERSECTION & KONVERTER KOORDINAT
+     ***************************************************************************/
+    function toggleResecInputFormat() {
+      const fmt = document.getElementById('resecFormat').value;
+      ['A', 'B'].forEach(k => {
+        document.getElementById(`resec${k}-utm`).classList.toggle('hidden', fmt !== 'utm');
+        document.getElementById(`resec${k}-utm`).classList.toggle('grid', fmt === 'utm');
+        document.getElementById(`resec${k}-dd`).classList.toggle('hidden', fmt !== 'dd');
+        document.getElementById(`resec${k}-dd`).classList.toggle('grid', fmt === 'dd');
+      });
+    }
+
+    function toggleInterInputFormat() {
+      const fmt = document.getElementById('interFormat').value;
+      ['1', '2'].forEach(k => {
+        document.getElementById(`inter${k}-utm`).classList.toggle('hidden', fmt !== 'utm');
+        document.getElementById(`inter${k}-utm`).classList.toggle('grid', fmt === 'utm');
+        document.getElementById(`inter${k}-dd`).classList.toggle('hidden', fmt !== 'dd');
+        document.getElementById(`inter${k}-dd`).classList.toggle('grid', fmt === 'dd');
+      });
+    }
+
+    function fillCalcPointFromWaypoint(prefix, wpId) {
+      if (!wpId) return;
+      const wp = appState.waypoints.find(w => w.id === wpId);
+      if (!wp) return;
+      const utm = latLonToUTM(wp.lat, wp.lon);
+
+      document.getElementById(`${prefix}Zone`).value = utm.zoneStr;
+      document.getElementById(`${prefix}E`).value = Math.round(utm.easting);
+      document.getElementById(`${prefix}N`).value = Math.round(utm.northing);
+      document.getElementById(`${prefix}Lat`).value = wp.lat.toFixed(6);
+      document.getElementById(`${prefix}Lon`).value = wp.lon.toFixed(6);
+      showToast(`Diisi dari: ${wp.name}`);
+    }
+
+    /**
+     * Perpotongan dua sinar planar UTM:
+     * Ray 1 dari (E1, N1) dengan arah bearing alpha1 (derajat searah jarum jam dari Utara)
+     * Ray 2 dari (E2, N2) dengan arah bearing alpha2
+     */
+    function intersectTwoUtmRays(E1, N1, alpha1Deg, E2, N2, alpha2Deg) {
+      const a1 = normalizeAngle(alpha1Deg) * Math.PI / 180;
+      const a2 = normalizeAngle(alpha2Deg) * Math.PI / 180;
+
+      // Vektor arah satuan dalam sistem UTM (Easting = X, Northing = Y)
+      const dx1 = Math.sin(a1), dy1 = Math.cos(a1);
+      const dx2 = Math.sin(a2), dy2 = Math.cos(a2);
+
+      // Determinan (cross product 2D)
+      const denom = dx1 * dy2 - dy1 * dx2;
+      if (Math.abs(denom) < 1e-6) {
+        return { error: 'Kedua garis bidik sejajar atau berimpit! Sudut perpotongan terlalu kecil.' };
+      }
+
+      const dE = E2 - E1;
+      const dN = N2 - N1;
+
+      const t1 = (dE * dy2 - dN * dx2) / denom;
+      const t2 = (dE * dy1 - dN * dx1) / denom;
+
+      // Sudut perpotongan tajam (0 - 180 derajat)
+      let diffAngle = Math.abs(normalizeAngle(alpha1Deg) - normalizeAngle(alpha2Deg));
+      if (diffAngle > 180) diffAngle = 360 - diffAngle;
+
+      return {
+        E: E1 + t1 * dx1,
+        N: N1 + t1 * dy1,
+        dist1: t1,
+        dist2: t2,
+        intersectionAngle: diffAngle
+      };
+    }
+
+    /**
+     * RESECTION: Pengamat membidik Titik A (AzA) dan Titik B (AzB).
+     * Garis dari Titik A ke Pengamat adalah Back-Azimuth(AzA).
+     * Garis dari Titik B ke Pengamat adalah Back-Azimuth(AzB).
+     */
+    function calculateResection() {
+      try {
+        const fmt = document.getElementById('resecFormat').value;
+        let zone = '49M', EA, NA, EB, NB;
+
+        if (fmt === 'utm') {
+          zone = document.getElementById('resecAZone').value.trim().toUpperCase() || '49M';
+          EA = parseFloat(document.getElementById('resecAE').value);
+          NA = parseFloat(document.getElementById('resecAN').value);
+          EB = parseFloat(document.getElementById('resecBE').value);
+          NB = parseFloat(document.getElementById('resecBN').value);
+        } else {
+          const latA = parseFloat(document.getElementById('resecALat').value);
+          const lonA = parseFloat(document.getElementById('resecALon').value);
+          const latB = parseFloat(document.getElementById('resecBLat').value);
+          const lonB = parseFloat(document.getElementById('resecBLon').value);
+          const uA = latLonToUTM(latA, lonA);
+          const uB = latLonToUTM(latB, lonB);
+          zone = uA.zoneStr;
+          EA = uA.easting; NA = uA.northing;
+          EB = uB.easting; NB = uB.northing;
+        }
+
+        const azA = parseFloat(document.getElementById('resecAzA').value);
+        const azB = parseFloat(document.getElementById('resecAzB').value);
+
+        if ([EA, NA, EB, NB, azA, azB].some(v => isNaN(v))) {
+          showToast('Pastikan semua koordinat & azimuth Resection terisi.');
+          return;
+        }
+
+        const backAzA = calcBackAzimuth(azA);
+        const backAzB = calcBackAzimuth(azB);
+
+        const sol = intersectTwoUtmRays(EA, NA, backAzA, EB, NB, backAzB);
+        const box = document.getElementById('resecResultBox');
+        box.classList.remove('hidden');
+
+        if (sol.error || sol.dist1 < 0 || sol.dist2 < 0) {
+          box.innerHTML = `<div class="text-xs font-bold text-red-400">⚠️ ${sol.error || 'Arah bidikan tidak berpotongan di depan pengamat. Periksa kembali pembacaan kompas ke Titik A & B.'}</div>`;
+          return;
+        }
+
+        const dd = utmToLatLon(zone, sol.E, sol.N);
+        const angleWarn = (sol.intersectionAngle < 30 || sol.intersectionAngle > 150)
+          ? `<div class="text-[11px] font-bold text-amber-400 bg-amber-500/10 p-2 rounded border border-amber-500/40">⚠️ Peringatan Geometri: Sudut perpotongan ${sol.intersectionAngle.toFixed(1)}° (ideal 30°–150°). Akurasi berpotensi meleset.</div>`
+          : `<div class="text-[11px] text-lime-400">✓ Sudut perpotongan ideal: ${sol.intersectionAngle.toFixed(1)}°</div>`;
+
+        box.innerHTML = `
+          <div class="text-xs font-extrabold uppercase" style="color:var(--accent-primary);">Posisi Pengamat (Hasil Resection)</div>
+          <div class="font-mono text-xs space-y-1">
+            <div>Back-Azimuth A: <strong>${backAzA.toFixed(1)}°</strong> | Back-Azimuth B: <strong>${backAzB.toFixed(1)}°</strong></div>
+            <div>UTM : <strong>${zone} ${Math.round(sol.E)} mE  ${Math.round(sol.N)} mN</strong></div>
+            <div>DD  : <strong>${dd.lat.toFixed(6)}, ${dd.lon.toFixed(6)}</strong></div>
+            <div>Jarak ke Titik A: ${Math.round(sol.dist1)} m | Ke Titik B: ${Math.round(sol.dist2)} m</div>
+          </div>
+          ${angleWarn}
+          <button onclick="plotAndSaveNavratResult('Posisi Resection', ${dd.lat}, ${dd.lon}, 'Hasil Resection (Sudut ${sol.intersectionAngle.toFixed(1)}°)')" class="tac-btn-primary w-full py-2.5 text-xs mt-1">
+            Plot Hasil ke Peta & Simpan Waypoint
+          </button>
+        `;
+      } catch (e) {
+        showToast('Kesalahan perhitungan: ' + e.message);
+      }
+    }
+
+    /**
+     * INTERSECTION: Pos 1 (Az1) dan Pos 2 (Az2) membidik satu sasaran yang sama.
+     */
+    function calculateIntersection() {
+      try {
+        const fmt = document.getElementById('interFormat').value;
+        let zone = '49M', E1, N1, E2, N2;
+
+        if (fmt === 'utm') {
+          zone = document.getElementById('inter1Zone').value.trim().toUpperCase() || '49M';
+          E1 = parseFloat(document.getElementById('inter1E').value);
+          N1 = parseFloat(document.getElementById('inter1N').value);
+          E2 = parseFloat(document.getElementById('inter2E').value);
+          N2 = parseFloat(document.getElementById('inter2N').value);
+        } else {
+          const lat1 = parseFloat(document.getElementById('inter1Lat').value);
+          const lon1 = parseFloat(document.getElementById('inter1Lon').value);
+          const lat2 = parseFloat(document.getElementById('inter2Lat').value);
+          const lon2 = parseFloat(document.getElementById('inter2Lon').value);
+          const u1 = latLonToUTM(lat1, lon1);
+          const u2 = latLonToUTM(lat2, lon2);
+          zone = u1.zoneStr;
+          E1 = u1.easting; N1 = u1.northing;
+          E2 = u2.easting; N2 = u2.northing;
+        }
+
+        const az1 = parseFloat(document.getElementById('interAz1').value);
+        const az2 = parseFloat(document.getElementById('interAz2').value);
+
+        if ([E1, N1, E2, N2, az1, az2].some(v => isNaN(v))) {
+          showToast('Lengkapi koordinat Pos 1, Pos 2, dan sudut azimuth.');
+          return;
+        }
+
+        const sol = intersectTwoUtmRays(E1, N1, az1, E2, N2, az2);
+        const box = document.getElementById('interResultBox');
+        box.classList.remove('hidden');
+
+        if (sol.error || sol.dist1 < 0 || sol.dist2 < 0) {
+          box.innerHTML = `<div class="text-xs font-bold text-red-400">⚠️ ${sol.error || 'Kedua garis bidikan tidak bertemu di depan pos pengamat. Periksa arah kompas.'}</div>`;
+          return;
+        }
+
+        const dd = utmToLatLon(zone, sol.E, sol.N);
+        const angleWarn = (sol.intersectionAngle < 30 || sol.intersectionAngle > 150)
+          ? `<div class="text-[11px] font-bold text-amber-400 bg-amber-500/10 p-2 rounded border border-amber-500/40">⚠️ Sudut perpotongan ${sol.intersectionAngle.toFixed(1)}° (ideal 30°–150°).</div>`
+          : `<div class="text-[11px] text-lime-400">✓ Sudut perpotongan ideal: ${sol.intersectionAngle.toFixed(1)}°</div>`;
+
+        box.innerHTML = `
+          <div class="text-xs font-extrabold uppercase" style="color:var(--accent-secondary);">Koordinat Sasaran (Hasil Intersection)</div>
+          <div class="font-mono text-xs space-y-1">
+            <div>UTM : <strong>${zone} ${Math.round(sol.E)} mE  ${Math.round(sol.N)} mN</strong></div>
+            <div>DD  : <strong>${dd.lat.toFixed(6)}, ${dd.lon.toFixed(6)}</strong></div>
+            <div>Jarak dari Pos 1: ${Math.round(sol.dist1)} m | Dari Pos 2: ${Math.round(sol.dist2)} m</div>
+          </div>
+          ${angleWarn}
+          <button onclick="plotAndSaveNavratResult('Target Intersection SAR', ${dd.lat}, ${dd.lon}, 'Hasil Intersection dari Pos 1 (${az1}°) & Pos 2 (${az2}°)', 'Target SAR')" class="tac-btn-primary w-full py-2.5 text-xs mt-1">
+            Plot Sasaran ke Peta & Simpan Waypoint
+          </button>
+        `;
+      } catch (e) {
+        showToast('Kesalahan Intersection: ' + e.message);
+      }
+    }
+
+    function plotAndSaveNavratResult(defaultName, lat, lon, note, category = 'Pos Pantau') {
+      switchMainTab('peta');
+      if (leafletMap && appState.activeMapLayer !== 'offline') {
+        leafletMap.setView([lat, lon], 15);
+      }
+      openSaveWaypointModal({ name: defaultName, category, lat, lon, note });
+    }
+
+    // --- KONVERTER KOORDINAT REAL-TIME ---
+    function syncConverterWithCurrentGPS() {
+      const { lat, lon } = appState.currentPos;
+      document.getElementById('convDDLat').value = lat.toFixed(6);
+      document.getElementById('convDDLon').value = lon.toFixed(6);
+      convertFromDD();
+      showToast('Konverter disinkronkan dengan posisi saat ini');
+    }
+
+    function convertFromDD() {
+      const lat = parseFloat(document.getElementById('convDDLat').value);
+      const lon = parseFloat(document.getElementById('convDDLon').value);
+      if (isNaN(lat) || isNaN(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return;
+
+      const dLat = decomposeDMS(lat, true);
+      const dLon = decomposeDMS(lon, false);
+      document.getElementById('convLatDeg').value = dLat.deg;
+      document.getElementById('convLatMin').value = dLat.min;
+      document.getElementById('convLatSec').value = dLat.sec;
+      document.getElementById('convLatHem').value = dLat.hem;
+
+      document.getElementById('convLonDeg').value = dLon.deg;
+      document.getElementById('convLonMin').value = dLon.min;
+      document.getElementById('convLonSec').value = dLon.sec;
+      document.getElementById('convLonHem').value = dLon.hem;
+
+      const utm = latLonToUTM(lat, lon);
+      document.getElementById('convUtmZone').value = utm.zoneStr;
+      document.getElementById('convUtmE').value = Math.round(utm.easting);
+      document.getElementById('convUtmN').value = Math.round(utm.northing);
+    }
+
+    function convertFromDMS() {
+      const latDeg = Math.abs(parseFloat(document.getElementById('convLatDeg').value) || 0);
+      const latMin = Math.abs(parseFloat(document.getElementById('convLatMin').value) || 0);
+      const latSec = Math.abs(parseFloat(document.getElementById('convLatSec').value) || 0);
+      const latHem = document.getElementById('convLatHem').value;
+
+      const lonDeg = Math.abs(parseFloat(document.getElementById('convLonDeg').value) || 0);
+      const lonMin = Math.abs(parseFloat(document.getElementById('convLonMin').value) || 0);
+      const lonSec = Math.abs(parseFloat(document.getElementById('convLonSec').value) || 0);
+      const lonHem = document.getElementById('convLonHem').value;
+
+      let lat = latDeg + latMin / 60 + latSec / 3600;
+      if (latHem === 'S') lat = -lat;
+
+      let lon = lonDeg + lonMin / 60 + lonSec / 3600;
+      if (lonHem === 'W') lon = -lon;
+
+      if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return;
+
+      document.getElementById('convDDLat').value = lat.toFixed(6);
+      document.getElementById('convDDLon').value = lon.toFixed(6);
+
+      const utm = latLonToUTM(lat, lon);
+      document.getElementById('convUtmZone').value = utm.zoneStr;
+      document.getElementById('convUtmE').value = Math.round(utm.easting);
+      document.getElementById('convUtmN').value = Math.round(utm.northing);
+    }
+
+    function convertFromUTM() {
+      try {
+        const zone = document.getElementById('convUtmZone').value;
+        const E = parseFloat(document.getElementById('convUtmE').value);
+        const N = parseFloat(document.getElementById('convUtmN').value);
+        if (isNaN(E) || isNaN(N)) return;
+
+        const { lat, lon } = utmToLatLon(zone, E, N);
+        if (isNaN(lat) || isNaN(lon)) return;
+
+        document.getElementById('convDDLat').value = lat.toFixed(6);
+        document.getElementById('convDDLon').value = lon.toFixed(6);
+
+        const dLat = decomposeDMS(lat, true);
+        const dLon = decomposeDMS(lon, false);
+        document.getElementById('convLatDeg').value = dLat.deg;
+        document.getElementById('convLatMin').value = dLat.min;
+        document.getElementById('convLatSec').value = dLat.sec;
+        document.getElementById('convLatHem').value = dLat.hem;
+        document.getElementById('convLonDeg').value = dLon.deg;
+        document.getElementById('convLonMin').value = dLon.min;
+        document.getElementById('convLonSec').value = dLon.sec;
+        document.getElementById('convLonHem').value = dLon.hem;
+      } catch (_) {}
+    }
+
+    function plotConverterResultToMap() {
+      const lat = parseFloat(document.getElementById('convDDLat').value);
+      const lon = parseFloat(document.getElementById('convDDLon').value);
+      if (isNaN(lat) || isNaN(lon)) return;
+
+      switchMainTab('peta');
+      if (plottingLayerGroup) {
+        plottingLayerGroup.clearLayers();
+        L.marker([lat, lon]).addTo(plottingLayerGroup).bindPopup(`Titik Konversi: ${lat.toFixed(6)}, ${lon.toFixed(6)}`).openPopup();
+        if (appState.activeMapLayer !== 'offline') leafletMap.setView([lat, lon], 15);
+      }
+      showToast('Titik hasil konversi ditampilkan di peta');
+    }
+
+    /***************************************************************************
+     * 9. MANAJEMEN WAYPOINT (LOCALSTORAGE, LAPORAN WA/HT, EKSPOR GPX & CSV)
+     ***************************************************************************/
+    function loadWaypointsFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          appState.waypoints = JSON.parse(raw);
+        } else {
+          appState.waypoints = [...DEFAULT_WAYPOINTS];
+          saveWaypointsToStorage();
+        }
+      } catch (_) {
+        appState.waypoints = [...DEFAULT_WAYPOINTS];
+      }
+      refreshAllWaypointUI();
+    }
+
+    function saveWaypointsToStorage() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState.waypoints));
+      refreshAllWaypointUI();
+    }
+
+    function refreshAllWaypointUI() {
+      renderWaypointList();
+      renderWaypointsOnMap();
+      populateWaypointDropdowns();
+    }
+
+    function populateWaypointDropdowns() {
+      const opts = `<option value="GPS">📍 Posisi Saya Saat Ini</option>` +
+        appState.waypoints.map(w => `<option value="${w.id}">${(CATEGORY_META[w.category]?.icon || '📍')} ${w.name}</option>`).join('');
+
+      document.getElementById('measurePoint1').innerHTML = opts;
+      document.getElementById('measurePoint2').innerHTML = opts;
+      if (appState.waypoints.length > 0) {
+        document.getElementById('measurePoint2').value = appState.waypoints[0].id;
+      }
+
+      const calcOpts = `<option value="">-- Isi dari Waypoint --</option>` +
+        appState.waypoints.map(w => `<option value="${w.id}">${(CATEGORY_META[w.category]?.icon || '📍')} ${w.name}</option>`).join('');
+      document.querySelectorAll('.wp-autofill-select').forEach(sel => {
+        sel.innerHTML = calcOpts;
+      });
+    }
+
+    function resolvePointSelectorValue(val) {
+      if (val === 'GPS') return { lat: appState.currentPos.lat, lon: appState.currentPos.lon };
+      const wp = appState.waypoints.find(w => w.id === val);
+      return wp ? { lat: wp.lat, lon: wp.lon } : null;
+    }
+
+    function openSaveWaypointModal(prefill = null) {
+      const modal = document.getElementById('saveWaypointModal');
+      document.getElementById('modalWpName').value = prefill?.name || `Titik Lapangan #${appState.waypoints.length + 1}`;
+      document.getElementById('modalWpCategory').value = prefill?.category || 'Pos Pantau';
+      document.getElementById('modalWpLat').value = (prefill?.lat ?? appState.currentPos.lat).toFixed(6);
+      document.getElementById('modalWpLon').value = (prefill?.lon ?? appState.currentPos.lon).toFixed(6);
+      document.getElementById('modalWpNote').value = prefill?.note || '';
+      modal.classList.remove('hidden');
+    }
+
+    function closeSaveWaypointModal() {
+      document.getElementById('saveWaypointModal').classList.add('hidden');
+    }
+
+    function confirmSaveWaypoint() {
+      const name = document.getElementById('modalWpName').value.trim();
+      const category = document.getElementById('modalWpCategory').value;
+      const lat = parseFloat(document.getElementById('modalWpLat').value);
+      const lon = parseFloat(document.getElementById('modalWpLon').value);
+      const note = document.getElementById('modalWpNote').value.trim();
+
+      if (!name || isNaN(lat) || isNaN(lon)) {
+        showToast('Nama titik dan koordinat valid wajib diisi.');
+        return;
+      }
+
+      const now = new Date();
+      const stamp = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+      appState.waypoints.unshift({
+        id: 'wp-' + Date.now(),
+        name,
+        category,
+        lat,
+        lon,
+        note,
+        createdAt: stamp
+      });
+
+      saveWaypointsToStorage();
+      closeSaveWaypointModal();
+      showToast(`Waypoint "${name}" berhasil disimpan!`);
+    }
+
+    function deleteWaypoint(id) {
+      appState.waypoints = appState.waypoints.filter(w => w.id !== id);
+      saveWaypointsToStorage();
+      showToast('Waypoint dihapus');
+    }
+
+    function focusWaypointOnMap(id) {
+      const wp = appState.waypoints.find(w => w.id === id);
+      if (!wp) return;
+      switchMainTab('peta');
+      if (leafletMap && appState.activeMapLayer !== 'offline') {
+        leafletMap.setView([wp.lat, wp.lon], 16);
+      }
+    }
+
+    function copyWaypointReport(id) {
+      const wp = appState.waypoints.find(w => w.id === id);
+      if (!wp) return;
+      const utm = latLonToUTM(wp.lat, wp.lon);
+      const text =
+        `*LAPORAN TITIK NAVRAT ID*\n` +
+        `Titik : ${wp.name} (${wp.category})\n` +
+        `UTM   : ${utm.zoneStr} ${Math.round(utm.easting)} mE ${Math.round(utm.northing)} mN\n` +
+        `DMS   : ${formatDMS(wp.lat, wp.lon)}\n` +
+        `DD    : ${wp.lat.toFixed(6)}, ${wp.lon.toFixed(6)}\n` +
+        `Waktu : ${wp.createdAt}\n` +
+        `Catatan: ${wp.note || '-'}`;
+      copyTextFallback(text);
+      showToast('Laporan koordinat siap kirim WA/HT disalin!');
+    }
+
+    function renderWaypointList() {
+      const container = document.getElementById('waypointListContainer');
+      const query = document.getElementById('wpSearchInput').value.toLowerCase().trim();
+      const catFilter = document.getElementById('wpCategoryFilter').value;
+
+      const filtered = appState.waypoints.filter(wp => {
+        const matchCat = catFilter === 'ALL' || wp.category === catFilter;
+        const matchText = wp.name.toLowerCase().includes(query) || (wp.note && wp.note.toLowerCase().includes(query));
+        return matchCat && matchText;
+      });
+
+      document.getElementById('wpCountSubtitle').textContent = `${appState.waypoints.length} Titik Tersimpan Offline`;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="tac-card p-6 text-center text-xs" style="color:var(--text-secondary);">Tidak ada waypoint yang sesuai filter.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(wp => {
+        const meta = CATEGORY_META[wp.category] || { icon: '📍', color: '#84cc16' };
+        const utm = latLonToUTM(wp.lat, wp.lon);
+        const { distance, azimuth } = calcGeodesicDistanceAndAzimuth(appState.currentPos.lat, appState.currentPos.lon, wp.lat, wp.lon);
+
+        return `
+          <div class="tac-card p-3 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-lg flex items-center justify-center text-base border border-[var(--border-color)]" style="background-color:var(--bg-elevated);">${meta.icon}</span>
+                <div>
+                  <h4 class="text-xs font-extrabold">${wp.name}</h4>
+                  <div class="text-[10px]" style="color:var(--text-secondary);">${wp.category} • ${wp.createdAt}</div>
+                </div>
+              </div>
+              <div class="text-right font-mono text-[11px]">
+                <div class="font-bold" style="color:var(--accent-primary);">${distance >= 1000 ? (distance/1000).toFixed(2)+' km' : Math.round(distance)+' m'}</div>
+                <div style="color:var(--text-secondary);">Az ${Math.round(azimuth)}°</div>
+              </div>
+            </div>
+
+            <div class="tac-elevated p-2 font-mono text-[11px] space-y-0.5">
+              <div>UTM: <strong>${utm.zoneStr} ${Math.round(utm.easting)} mE ${Math.round(utm.northing)} mN</strong></div>
+              <div style="color:var(--text-secondary);">DD : ${wp.lat.toFixed(6)}, ${wp.lon.toFixed(6)}</div>
+            </div>
+
+            ${wp.note ? `<p class="text-[11px] italic" style="color:var(--text-secondary);">"${wp.note}"</p>` : ''}
+
+            <div class="grid grid-cols-3 gap-1.5 pt-1 text-[11px] font-bold">
+              <button onclick="copyWaypointReport('${wp.id}')" class="tac-btn-secondary py-2 px-2">Salin Laporan</button>
+              <button onclick="focusWaypointOnMap('${wp.id}')" class="tac-btn-secondary py-2 px-2">Lihat Peta</button>
+              <button onclick="deleteWaypoint('${wp.id}')" class="py-2 px-2 rounded-xl border border-red-500/40 text-red-400 bg-red-500/10">Hapus</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function triggerDownloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportWaypointsToGPX() {
+      if (appState.waypoints.length === 0) {
+        showToast('Belum ada waypoint untuk diekspor.');
+        return;
+      }
+
+      const escapeXml = (s) => String(s || '').replace(/[<>&'"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c]));
+
+      const wptsXml = appState.waypoints.map(wp => `
+  <wpt lat="${wp.lat.toFixed(6)}" lon="${wp.lon.toFixed(6)}">
+    <name>${escapeXml(wp.name)}</name>
+    <cmt>${escapeXml(wp.category)}</cmt>
+    <desc>${escapeXml(wp.note)}</desc>
+    <sym>Flag, Blue</sym>
+  </wpt>`).join('');
+
+      const gpx = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="NAVRAT ID Android" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name>NAVRAT ID Waypoints</name>
+    <time>${new Date().toISOString()}</time>
+  </metadata>${wptsXml}
+</gpx>`;
+
+      triggerDownloadFile(`NAVRAT_ID_Waypoints_${Date.now()}.gpx`, gpx, 'application/gpx+xml');
+      showToast('File GPX berhasil diekspor!');
+    }
+
+    function exportWaypointsToCSV() {
+      if (appState.waypoints.length === 0) {
+        showToast('Belum ada waypoint untuk diekspor.');
+        return;
+      }
+
+      const header = ['Nama_Titik', 'Kategori', 'UTM_Zona', 'UTM_Easting_mE', 'UTM_Northing_mN', 'Latitude_DD', 'Longitude_DD', 'DMS', 'Waktu', 'Catatan'];
+      const rows = appState.waypoints.map(wp => {
+        const utm = latLonToUTM(wp.lat, wp.lon);
+        return [
+          `"${wp.name.replace(/"/g, '""')}"`,
+          `"${wp.category}"`,
+          utm.zoneStr,
+          Math.round(utm.easting),
+          Math.round(utm.northing),
+          wp.lat.toFixed(6),
+          wp.lon.toFixed(6),
+          `"${formatDMS(wp.lat, wp.lon)}"`,
+          `"${wp.createdAt}"`,
+          `"${(wp.note || '').replace(/"/g, '""')}"`
+        ].join(',');
+      });
+
+      const csv = [header.join(','), ...rows].join('\n');
+      triggerDownloadFile(`NAVRAT_ID_Data_${Date.now()}.csv`, csv, 'text/csv;charset=utf-8;');
+      showToast('File CSV berhasil diekspor!');
+    }
+
+    function openInstallModal() {
+      document.getElementById('installGuideModal').classList.remove('hidden');
+    }
+
+    function closeInstallModal() {
+      document.getElementById('installGuideModal').classList.add('hidden');
+    }
+
+    /***************************************************************************
+     * 10. INISIALISASI SAAT HALAMAN DIMUAT
+     ***************************************************************************/
+    window.addEventListener('DOMContentLoaded', () => {
+      buildCompassDialGraphics();
+      updateCompassUI();
+      startGpsTracking();
+      initLeafletMap();
+      loadWaypointsFromStorage();
+      fillPlotStartFromGPS();
+      convertFromDD();
+    });
+  </script>
+</body>
+</html>

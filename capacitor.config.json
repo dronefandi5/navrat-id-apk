@@ -1,0 +1,20 @@
+{
+  "appId": "id.navrat.sar",
+  "appName": "NAVRAT ID",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#0d100c"
+  },
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#0d100c",
+      "showSpinner": false
+    }
+  }
+}
