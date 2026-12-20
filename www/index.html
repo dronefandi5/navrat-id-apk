@@ -161,6 +161,24 @@
       0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); }
       50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
     }
+    .sos-map-alert {
+      position: absolute; top: 10px; left: 10px; z-index: 850;
+      background: rgba(153, 27, 27, 0.96); border: 2px solid #fca5a5; color: #fff;
+      padding: 8px 12px; border-radius: 9px; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; gap: 8px; max-width: calc(100% - 300px);
+      animation: pulseSos 1.2s infinite; cursor: pointer;
+    }
+    .sos-marker-wrap {
+      width: 28px; height: 28px; border-radius: 50%; background: #ef4444;
+      border: 3px solid #ffffff; color: #fff; font-size: 11px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 0 0 rgba(239,68,68,0.85); animation: sosBeaconPing 1.1s infinite;
+    }
+    @keyframes sosBeaconPing {
+      0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.9); transform: scale(1); }
+      70% { box-shadow: 0 0 0 16px rgba(239,68,68,0); transform: scale(1.12); }
+      100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); transform: scale(1); }
+    }
     .map-wrapper {
       position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
       min-height: 430px; height: 100%;
@@ -176,6 +194,10 @@
       background: rgba(15,20,16,0.9); border: 1px solid var(--info); color: var(--info);
       padding: 5px 10px; border-radius: 8px; font-size: 11px; display: flex; align-items: center; gap: 8px;
       max-width: calc(100% - 20px); flex-wrap: wrap;
+    }
+    .poly-live-metrics {
+      background: #0b100c; border: 1px solid var(--amber); border-radius: 8px;
+      padding: 7px 10px; font-size: 11px; color: var(--amber); margin-bottom: 8px;
     }
 
     .coord-box {
@@ -316,6 +338,7 @@
         </div>
 
         <div class="map-wrapper">
+          <div id="adminSosAlertBanner" class="sos-map-alert hidden" onclick="focusFirstActiveSos()"></div>
           <div class="map-overlay-bar">
             <select id="adminBasemapSelect" class="btn-sm" onchange="switchBasemap('admin', this.value)">
               <option value="topo">Topografi (Kontur)</option>
@@ -347,6 +370,7 @@
         <p style="font-size:11px; color:var(--muted); margin-bottom:10px;">
           Klik tahan di peta untuk menambah Waypoint (DMS), atau klik <strong>Gambar Polygon</strong> untuk menandai area pencarian di peta. Admin dapat mengirim polygon ke <strong>User yang dipilih</strong> dan menerima kiriman polygon dari User.
         </p>
+        <div id="adminPolyLiveMetrics" class="poly-live-metrics hidden"></div>
         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
           <input type="text" id="polygonNameInput" placeholder="Nama Area Polygon (cth: Sektor A - Lembah)" style="flex:1; min-width:180px;" />
           <button id="btnStartPolyDraw" class="btn-sm btn-amber" onclick="togglePolygonDrawMode()">⬟ Mulai Gambar di Peta</button>
@@ -415,6 +439,7 @@
             <p style="font-size:11px; color:var(--muted); margin-bottom:8px;">
               Buat atau impor polygon area lapangan lalu kirimkan langsung ke <strong>Administrator Posko</strong>. Anda juga melihat polygon yang ditugaskan Admin kepada Anda.
             </p>
+            <div id="userPolyLiveMetrics" class="poly-live-metrics hidden"></div>
             <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
               <input type="text" id="userPolygonNameInput" placeholder="Nama Polygon (cth: Titik Jejak / Sektor)" style="flex:1; min-width:160px;" />
               <button id="btnUserStartPolyDraw" class="btn-sm btn-amber" onclick="togglePolygonDrawMode()">⬟ Gambar di Peta</button>
@@ -976,7 +1001,7 @@
     let adminKarvakLayer = null, userKarvakLayer = null;
     let adminBaseLayers = {}, userBaseLayers = {};
     let beaconTimer = null, syncTimer = null, watchId = null, gpxClockTimer = null, smartwatchPollTimer = null;
-    let sosHoldTimer = null, wakeLock = null;
+    let sosHoldTimer = null, wakeLock = null, lastSosAlertKey = '';
     let isDrawingPolygon = false, polyDraftPoints = [];
     let compassSensorBound = false;
     let smoothedHeadingDeg = null;
@@ -1445,7 +1470,7 @@
 
     function stepContinuousAngle(prevContinuous, newTargetDeg) {
       if (prevContinuous === null || isNaN(prevContinuous)) return newTargetDeg;
-      let delta = ((newTargetDeg - prevContinuous) % 360 + 540) % 360 - 180;
+      const delta = ((newTargetDeg - prevContinuous) % 360 + 540) % 360 - 180;
       return prevContinuous + delta;
     }
 
@@ -1558,7 +1583,107 @@
       dial.innerHTML = html;
     }
 
-    /* ==================== POLYGON ==================== */
+    /* ==================== POLYGON (PANJANG, LEBAR, LUAS) ==================== */
+    function computePolygonDimensions(coords) {
+      if (!Array.isArray(coords) || coords.length < 3) {
+        return { perimeterM: 0, areaM2: 0, lengthM: 0, widthM: 0, lengthStr: '0 m', widthStr: '0 m', areaStr: '0 m²', perimeterStr: '0 m', label: 'Panjang: 0 m | Lebar: 0 m | Luas: 0 m²' };
+      }
+      const pts = coords.filter(p => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1]))).map(p => [Number(p[0]), Number(p[1])]);
+      if (pts.length > 3 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop();
+      if (pts.length < 3) {
+        return { perimeterM: 0, areaM2: 0, lengthM: 0, widthM: 0, lengthStr: '0 m', widthStr: '0 m', areaStr: '0 m²', perimeterStr: '0 m', label: 'Panjang: 0 m | Lebar: 0 m | Luas: 0 m²' };
+      }
+
+      const refLat = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+      const refLon = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+      const mPerDegLat = 111320;
+      const mPerDegLon = 111320 * Math.cos(refLat * Math.PI / 180);
+
+      const ptsXy = pts.map(p => [(p[1] - refLon) * mPerDegLon, (p[0] - refLat) * mPerDegLat]);
+      let area2 = 0;
+      let perimeterM = 0;
+      let maxSideM = 0;
+      let minSideM = Infinity;
+
+      for (let i = 0; i < ptsXy.length; i++) {
+        const a = ptsXy[i];
+        const b = ptsXy[(i + 1) % ptsXy.length];
+        area2 += (a[0] * b[1] - b[0] * a[1]);
+        const segM = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        perimeterM += segM;
+        if (segM > maxSideM) maxSideM = segM;
+        if (segM < minSideM) minSideM = segM;
+      }
+
+      const areaM2 = Math.abs(area2) * 0.5;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      ptsXy.forEach(([x, y]) => {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      });
+      const spanX = maxX - minX;
+      const spanY = maxY - minY;
+      const lengthM = Math.max(spanX, spanY, maxSideM);
+      const widthM = Math.min(spanX, spanY) > 0 ? Math.min(spanX, spanY) : (minSideM === Infinity ? 0 : minSideM);
+
+      const fmtDist = (m) => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`;
+      const fmtArea = (m2) => {
+        if (m2 >= 1000000) return `${(m2 / 1000000).toFixed(3)} km²`;
+        if (m2 >= 10000) return `${(m2 / 10000).toFixed(2)} ha (${Math.round(m2).toLocaleString('id-ID')} m²)`;
+        return `${Math.round(m2).toLocaleString('id-ID')} m²`;
+      };
+
+      const lengthStr = fmtDist(lengthM);
+      const widthStr = fmtDist(widthM);
+      const areaStr = fmtArea(areaM2);
+      const perimeterStr = fmtDist(perimeterM);
+
+      return {
+        perimeterM: Math.round(perimeterM),
+        areaM2: Math.round(areaM2),
+        lengthM: Math.round(lengthM),
+        widthM: Math.round(widthM),
+        lengthStr,
+        widthStr,
+        areaStr,
+        perimeterStr,
+        label: `Panjang: ${lengthStr} | Lebar: ${widthStr} | Luas: ${areaStr} (Kel: ${perimeterStr})`
+      };
+    }
+
+    function updateLivePolygonMetricsBanner() {
+      const adminBanner = document.getElementById('adminPolyLiveMetrics');
+      const userBanner = document.getElementById('userPolyLiveMetrics');
+      const isAdmin = state.currentUser && state.currentUser.role === 'admin';
+
+      if (!isDrawingPolygon || polyDraftPoints.length < 2) {
+        if (adminBanner) adminBanner.classList.add('hidden');
+        if (userBanner) userBanner.classList.add('hidden');
+        return;
+      }
+
+      let html = '';
+      if (polyDraftPoints.length === 2) {
+        const dKm = haversineKm(polyDraftPoints[0][0], polyDraftPoints[0][1], polyDraftPoints[1][0], polyDraftPoints[1][1]);
+        const dStr = dKm < 1 ? `${Math.round(dKm * 1000)} m` : `${dKm.toFixed(2)} km`;
+        html = `📐 Mode Gambar (${polyDraftPoints.length} titik): Jarak sisi awal <strong>${dStr}</strong> — tambah 1 titik lagi untuk menghitung Luas.`;
+      } else {
+        const dim = computePolygonDimensions(polyDraftPoints);
+        html = `📐 Ukuran Polygon (${polyDraftPoints.length} titik): <strong>Panjang ${dim.lengthStr}</strong> • <strong>Lebar ${dim.widthStr}</strong> • <strong>Luas ${dim.areaStr}</strong> • Keliling ${dim.perimeterStr}`;
+      }
+
+      if (adminBanner) {
+        adminBanner.innerHTML = html;
+        adminBanner.classList.toggle('hidden', !isAdmin);
+      }
+      if (userBanner) {
+        userBanner.innerHTML = html;
+        userBanner.classList.toggle('hidden', isAdmin);
+      }
+    }
+
     function canCurrentUserSeePolygon(p) {
       if (!p || !state.currentUser) return false;
       const me = state.currentUser.username.toLowerCase();
@@ -1574,6 +1699,7 @@
       ensureDraftLayerOnActiveMap();
       if (polyDraftLayer) polyDraftLayer.clearLayers();
       updatePolygonDrawButtons();
+      updateLivePolygonMetricsBanner();
       if (isDrawingPolygon) {
         alert('Mode Gambar Polygon Aktif: Klik titik-titik sudut area di peta, lalu tekan "Simpan Polygon".');
       }
@@ -1615,8 +1741,12 @@
         L.polyline(polyDraftPoints, { color: '#f59e0b', weight: 2.5, dashArray: '5,5' }).addTo(polyDraftLayer);
       }
       if (polyDraftPoints.length >= 3) {
-        L.polygon(polyDraftPoints, { color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.2, weight: 2 }).addTo(polyDraftLayer);
+        const dim = computePolygonDimensions(polyDraftPoints);
+        L.polygon(polyDraftPoints, { color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.2, weight: 2 })
+          .bindTooltip(`P: ${dim.lengthStr} | L: ${dim.widthStr} | Luas: ${dim.areaStr}`, { permanent: true, direction: 'center' })
+          .addTo(polyDraftLayer);
       }
+      updateLivePolygonMetricsBanner();
     }
 
     function finishPolygonDrawing() {
@@ -1630,6 +1760,7 @@
       polyDraftPoints = [];
       if (polyDraftLayer) polyDraftLayer.clearLayers();
       updatePolygonDrawButtons();
+      updateLivePolygonMetricsBanner();
     }
 
     function cancelPolygonDrawing() {
@@ -1637,14 +1768,22 @@
       polyDraftPoints = [];
       if (polyDraftLayer) polyDraftLayer.clearLayers();
       updatePolygonDrawButtons();
+      updateLivePolygonMetricsBanner();
     }
 
     async function saveNewPolygon(name, coordsLatLon) {
       const isAdmin = state.currentUser.role === 'admin';
+      const cleanCoords = coordsLatLon.map(p => [Number(p[0].toFixed(6)), Number(p[1].toFixed(6))]);
+      const dim = computePolygonDimensions(cleanCoords);
       const poly = {
         id: 'poly_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         name,
-        coords: coordsLatLon.map(p => [Number(p[0].toFixed(6)), Number(p[1].toFixed(6))]),
+        coords: cleanCoords,
+        dimensions: dim,
+        panjang: dim.lengthStr,
+        lebar: dim.widthStr,
+        luas: dim.areaStr,
+        keliling: dim.perimeterStr,
         createdBy: state.currentUser.username,
         createdByName: state.currentUser.nama,
         createdByRole: state.currentUser.role,
@@ -1723,11 +1862,12 @@
         visiblePolys.forEach(p => {
           if (!Array.isArray(p.coords) || p.coords.length < 3) return;
           const firstDms = decToDms(p.coords[0][0], p.coords[0][1]);
+          const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
           const fromUser = p.createdByRole !== 'admin';
           const strokeColor = fromUser ? '#38bdf8' : '#f59e0b';
           L.polygon(p.coords, { color: strokeColor, fillColor: strokeColor, fillOpacity: 0.22, weight: 3 })
-            .bindTooltip(`⬟ ${escapeHtml(p.name)}`, { permanent: true, direction: 'center' })
-            .bindPopup(`<div style="color:#111;font-size:12px;"><b>⬟ ${escapeXml(p.name)}</b><br/>Pembuat: ${escapeXml(p.createdByName || p.createdBy || '-')}<br/>Jumlah Titik: ${p.coords.length}<br/>Titik 1 (DMS): ${escapeXml(firstDms.latStr)}, ${escapeXml(firstDms.lonStr)}</div>`)
+            .bindTooltip(`⬟ ${escapeHtml(p.name)} (${escapeHtml(dim.areaStr)})`, { permanent: true, direction: 'center' })
+            .bindPopup(`<div style="color:#111;font-size:12px;"><b>⬟ ${escapeXml(p.name)}</b><br/>Panjang: <b>${escapeXml(dim.lengthStr)}</b> | Lebar: <b>${escapeXml(dim.widthStr)}</b><br/>Luas: <b>${escapeXml(dim.areaStr)}</b><br/>Pembuat: ${escapeXml(p.createdByName || p.createdBy || '-')}<br/>Jumlah Titik: ${p.coords.length}<br/>Titik 1 (DMS): ${escapeXml(firstDms.latStr)}, ${escapeXml(firstDms.lonStr)}</div>`)
             .addTo(layer);
         });
       });
@@ -1742,6 +1882,7 @@
         const regularUsers = state.users.filter(u => u && u.role !== 'admin');
         listEl.innerHTML = visiblePolys.map(p => {
           const firstDms = decToDms(p.coords[0][0], p.coords[0][1]);
+          const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
           const isFromUser = p.createdByRole !== 'admin';
           const safeId = encodeURIComponent(p.id);
           const userOptions = regularUsers.map(u => {
@@ -1754,6 +1895,7 @@
                 <strong style="color:${isFromUser ? 'var(--info)' : 'var(--amber)'};">⬟ ${escapeHtml(p.name)}</strong> (${p.coords.length} titik)
                 ${isFromUser ? `<span class="badge badge-online" style="margin-left:4px;">Kiriman User: ${escapeHtml(p.createdByName || p.createdBy)}</span>` : ''}
                 ${p.targetUser ? `<span class="badge badge-admin" style="margin-left:4px;">Terkirim ke: ${escapeHtml(p.targetUserName || p.targetUser)}</span>` : ''}
+                <div style="font-size:11px; color:var(--accent); margin-top:2px;">Panjang: <strong>${escapeHtml(dim.lengthStr)}</strong> • Lebar: <strong>${escapeHtml(dim.widthStr)}</strong> • Luas: <strong>${escapeHtml(dim.areaStr)}</strong></div>
                 <div style="font-size:11px; color:var(--muted);">Titik Awal DMS: ${escapeHtml(firstDms.latStr)} | ${escapeHtml(firstDms.lonStr)}</div>
               </div>
               <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;">
@@ -1780,6 +1922,7 @@
         const me = state.currentUser.username.toLowerCase();
         listEl.innerHTML = visiblePolys.map(p => {
           const firstDms = decToDms(p.coords[0][0], p.coords[0][1]);
+          const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
           const isMine = String(p.createdBy || '').toLowerCase() === me;
           const safeId = encodeURIComponent(p.id);
           return `
@@ -1787,6 +1930,7 @@
               <div style="flex:1 1 200px;">
                 <strong style="color:${isMine ? 'var(--accent)' : 'var(--amber)'};">⬟ ${escapeHtml(p.name)}</strong> (${p.coords.length} titik)
                 ${!isMine ? `<span class="badge badge-admin" style="margin-left:4px;">Dari Admin (${escapeHtml(p.createdByName || p.createdBy)})</span>` : (p.sentToAdmin ? `<span class="badge badge-online" style="margin-left:4px;">Terkirim ke Admin</span>` : '')}
+                <div style="font-size:11px; color:var(--accent); margin-top:2px;">Panjang: <strong>${escapeHtml(dim.lengthStr)}</strong> • Lebar: <strong>${escapeHtml(dim.widthStr)}</strong> • Luas: <strong>${escapeHtml(dim.areaStr)}</strong></div>
                 <div style="font-size:11px; color:var(--muted);">Titik Awal DMS: ${escapeHtml(firstDms.latStr)} | ${escapeHtml(firstDms.lonStr)}</div>
               </div>
               <div style="display:flex; gap:4px; flex-wrap:wrap;">
@@ -1934,13 +2078,22 @@
         const fc = {
           type: 'FeatureCollection',
           features: polys.map(p => {
+            const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
             const ring = p.coords.map(c => [c[1], c[0]]);
             if (ring.length > 0 && (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1])) {
               ring.push([...ring[0]]);
             }
             return {
               type: 'Feature',
-              properties: { name: p.name, defaultFormat: 'DMS' },
+              properties: {
+                name: p.name,
+                defaultFormat: 'DMS',
+                panjang: dim.lengthStr,
+                lebar: dim.widthStr,
+                luas: dim.areaStr,
+                keliling: dim.perimeterStr,
+                dimensions: dim
+              },
               geometry: { type: 'Polygon', coordinates: [ring] }
             };
           })
@@ -1949,22 +2102,25 @@
       }
       if (fmt === 'kml') {
         const placemarks = polys.map(p => {
+          const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
           const ring = [...p.coords, p.coords[0]].map(c => `${c[1]},${c[0]},0`).join(' ');
-          return `<Placemark><name>${escapeXml(p.name)}</name><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+          return `<Placemark><name>${escapeXml(p.name)}</name><description>${escapeXml(dim.label)}</description><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
         }).join('\n');
         return { ext: 'kml', mime: 'application/vnd.google-earth.kml+xml', text: `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>${placemarks}</Document></kml>` };
       }
       if (fmt === 'gpx') {
         const rtes = polys.map(p => {
+          const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
           const pts = [...p.coords, p.coords[0]].map(c => `<rtept lat="${c[0]}" lon="${c[1]}"></rtept>`).join('\n');
-          return `<rte><name>${escapeXml(p.name)}</name>\n${pts}\n</rte>`;
+          return `<rte><name>${escapeXml(p.name)}</name><desc>${escapeXml(dim.label)}</desc>\n${pts}\n</rte>`;
         }).join('\n');
         return { ext: 'gpx', mime: 'application/gpx+xml', text: `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="BAKOPPAK NAVDAR" xmlns="http://www.topografix.com/GPX/1/1">\n${rtes}\n</gpx>` };
       }
       const wktLines = polys.map(p => {
+        const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
         const ring = [...p.coords, p.coords[0]].map(c => `${c[1]} ${c[0]}`).join(', ');
         const dmsList = p.coords.map(c => { const d = decToDms(c[0], c[1]); return `${d.latStr}, ${d.lonStr}`; }).join(' | ');
-        return `# ${p.name} (DMS: ${dmsList})\nPOLYGON((${ring}))`;
+        return `# ${p.name} | ${dim.label} (DMS: ${dmsList})\nPOLYGON((${ring}))`;
       }).join('\n\n');
       return { ext: 'wkt', mime: 'text/plain', text: wktLines };
     }
@@ -2558,24 +2714,33 @@
       const key = u.username.toLowerCase();
       const rec = state.gpxRecorder;
       const compactGpx = getCompactGpxTrackForCloud();
+      const prevBeacon = state.beacons[key] || {};
+      const lat = (gps && typeof gps.lat === 'number') ? gps.lat : (prevBeacon.lat ?? -7.1312);
+      const lon = (gps && typeof gps.lon === 'number') ? gps.lon : (prevBeacon.lon ?? 110.3456);
+      const alt = (gps && typeof gps.alt === 'number') ? gps.alt : (prevBeacon.alt ?? 0);
+      const acc = (gps && typeof gps.acc === 'number') ? gps.acc : (prevBeacon.acc ?? 0);
+      const dms = decToDms(lat, lon);
+      const nowMs = Date.now();
 
       const payload = {
         username: u.username, noAnggota: u.noAnggota, nama: u.nama, divisi: u.divisi,
         golDarah: u.golDarah, noWa: u.noWa, alamat: u.alamat, jenisKelamin: u.jenisKelamin,
-        role: u.role, lat: gps.lat, lon: gps.lon, alt: gps.alt, acc: gps.acc,
+        role: u.role, lat, lon, alt, acc,
+        dmsLat: dms.latStr, dmsLon: dms.lonStr,
         battery: state.batteryLevel, sos: state.sosActive,
+        sosTriggeredAt: state.sosActive ? (prevBeacon.sosTriggeredAt || nowMs) : null,
         gpxRecording: Boolean(rec.recording && !rec.paused),
         gpxDistanceKm: Number(rec.distanceKm.toFixed(2)),
         gpxPointsCount: rec.points.length, gpxTrack: compactGpx,
         healthProfile: state.healthProfile, smartwatch: state.smartwatch,
-        updatedAt: Date.now()
+        updatedAt: nowMs
       };
 
       state.beacons[key] = payload;
       if (!state.trails[key]) state.trails[key] = [];
       const lastPt = state.trails[key][state.trails[key].length - 1];
-      if (!lastPt || Math.abs(lastPt[0] - gps.lat) > 0.00004 || Math.abs(lastPt[1] - gps.lon) > 0.00004) {
-        state.trails[key].push([gps.lat, gps.lon]);
+      if (!lastPt || Math.abs(lastPt[0] - lat) > 0.00004 || Math.abs(lastPt[1] - lon) > 0.00004) {
+        state.trails[key].push([lat, lon]);
         if (state.trails[key].length > 200) state.trails[key].shift();
       }
       saveLocal();
@@ -2616,6 +2781,37 @@
       }, state.beaconIntervalMs);
     }
 
+    function playSosBeepIfNeeded(sosList) {
+      if (!sosList || sosList.length === 0) {
+        lastSosAlertKey = '';
+        return;
+      }
+      const key = sosList.map(b => `${b.username}:${b.sosTriggeredAt || b.updatedAt}`).sort().join('|');
+      if (key === lastSosAlertKey) return;
+      lastSosAlertKey = key;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 880;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close().catch(() => {}); }, 450);
+      } catch (_) {}
+    }
+
+    function focusFirstActiveSos() {
+      const sosBeacon = Object.values(state.beacons || {}).find(b => b && b.sos);
+      if (sosBeacon && adminMap) {
+        focusMemberBeacon(sosBeacon);
+      }
+    }
+
     function renderAdminBeacons() {
       if (!adminMap || state.currentUser.role !== 'admin') return;
       adminLayerGroup.clearLayers();
@@ -2623,6 +2819,20 @@
       const divFilter = document.getElementById('filterDivisiMap').value;
       const statFilter = document.getElementById('filterStatusMap').value;
       const allBeacons = Object.values(state.beacons || {}).filter(Boolean);
+      const activeSosList = allBeacons.filter(b => b.sos);
+
+      const sosBanner = document.getElementById('adminSosAlertBanner');
+      if (sosBanner) {
+        if (activeSosList.length > 0) {
+          const lead = activeSosList[0];
+          const dmsLead = decToDms(lead.lat, lead.lon);
+          sosBanner.classList.remove('hidden');
+          sosBanner.innerHTML = `🚨 <span>SOS DARURAT (${activeSosList.length}): <strong>${escapeHtml(lead.nama)}</strong> • ${escapeHtml(dmsLead.latStr)}, ${escapeHtml(dmsLead.lonStr)}</span>`;
+        } else {
+          sosBanner.classList.add('hidden');
+        }
+      }
+      playSosBeepIfNeeded(activeSosList);
 
       const divSet = new Set(state.users.map(u => u.divisi).filter(Boolean));
       const divSelect = document.getElementById('filterDivisiMap');
@@ -2670,6 +2880,7 @@
             </div>
           </div>
           <div style="font-size:11px; color:var(--muted); margin-top:4px;">Divisi: <strong>${escapeHtml(b.divisi)}</strong> • Gol. Darah: <strong style="color:var(--amber);">${escapeHtml(b.golDarah)}</strong></div>
+          ${b.sos ? `<div style="font-size:11px; color:#fca5a5; font-weight:700; margin-top:2px;">🚨 Lokasi SOS: ${escapeHtml(dms.latStr)} | ${escapeHtml(dms.lonStr)}</div>` : ''}
           <div style="font-size:11px; color:var(--muted); margin-top:2px;">Elevasi: ${Number(b.alt || 0)} mdpl • Update: ${escapeHtml(timeStr)} ${b.battery != null ? '• 🔋' + Number(b.battery) + '%' : ''}</div>
           ${(sw.heartRate || hp.statusFit) ? `<div style="font-size:11px; color:var(--info); margin-top:2px;">❤️ ${escapeHtml(hp.statusFit || 'Prima')}${sw.heartRate ? ' • ⌚ ' + Number(sw.heartRate) + ' bpm' : ''}${sw.spo2 ? ' • SpO2 ' + Number(sw.spo2) + '%' : ''}</div>` : ''}
           ${(b.gpxRecording || hasGpxTrack) ? `<div style="font-size:11px; color:#fdba74; margin-top:3px;">〰️ Jejak GPX: <strong>${Number(b.gpxDistanceKm || 0)} km</strong> (${Number(b.gpxPointsCount || b.gpxTrack.length)} titik)</div>` : ''}
@@ -2678,13 +2889,24 @@
         rosterEl.appendChild(item);
 
         const color = b.sos ? '#ef4444' : (b.gpxRecording ? '#f97316' : (isOnline ? '#4ade80' : '#94a3b8'));
-        const marker = L.circleMarker([b.lat, b.lon], {
-          radius: b.sos ? 11 : 8, fillColor: color, color: '#ffffff', weight: 2, fillOpacity: 0.95
-        }).addTo(adminLayerGroup);
+        const marker = b.sos
+          ? L.marker([b.lat, b.lon], {
+              icon: L.divIcon({
+                className: '',
+                html: '<div class="sos-marker-wrap">SOS</div>',
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+              }),
+              zIndexOffset: 1000
+            }).addTo(adminLayerGroup)
+          : L.circleMarker([b.lat, b.lon], {
+              radius: 8, fillColor: color, color: '#ffffff', weight: 2, fillOpacity: 0.95
+            }).addTo(adminLayerGroup);
 
-        marker.bindTooltip(`${escapeHtml(b.nama)} (${escapeHtml(b.divisi)})${b.gpxRecording ? ' [GPX]' : ''}${b.sos ? ' [SOS!]' : ''}`, { permanent: true, direction: 'top', offset: [0, -8] });
+        marker.bindTooltip(`${escapeHtml(b.nama)} (${escapeHtml(b.divisi)})${b.gpxRecording ? ' [GPX]' : ''}${b.sos ? ' [🚨 SOS DARURAT!]' : ''}`, { permanent: true, direction: 'top', offset: [0, -10] });
         marker.bindPopup(`
           <div style="color:#111; font-size:12px; min-width:215px;">
+            ${b.sos ? '<div style="background:#dc2626;color:#fff;padding:3px 6px;border-radius:4px;font-weight:700;margin-bottom:4px;">🚨 PERINGATAN DARURAT SOS</div>' : ''}
             <strong>${escapeHtml(b.nama)} (${escapeHtml(b.noAnggota)})</strong><br/>
             Divisi: ${escapeHtml(b.divisi)} | Gol. Darah: <b>${escapeHtml(b.golDarah)}</b><br/>
             DMS: ${escapeHtml(dms.latStr)}, ${escapeHtml(dms.lonStr)}<br/>
@@ -2724,7 +2946,7 @@
       card.classList.remove('hidden');
       card.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="color:var(--accent); font-size:13px;">🪪 PROFIL DARURAT: ${escapeHtml(b.nama)}</strong>
+          <strong style="color:${b.sos ? '#fca5a5' : 'var(--accent)'}; font-size:13px;">${b.sos ? '🚨 SOS DARURAT:' : '🪪 PROFIL DARURAT:'} ${escapeHtml(b.nama)}</strong>
           <button class="btn-sm" onclick="document.getElementById('selectedMemberCard').classList.add('hidden')">✕</button>
         </div>
         <div style="font-size:11px; line-height:1.55;">
@@ -2787,21 +3009,24 @@
     }
 
     function startSosHold() {
-      sosHoldTimer = setTimeout(() => {
+      sosHoldTimer = setTimeout(async () => {
         state.sosActive = true;
         document.getElementById('cancelSosBtn').classList.remove('hidden');
         if (navigator.vibrate) navigator.vibrate([400, 150, 400]);
-        if (state.lastGps) transmitBeacon(state.lastGps);
+        renderUserOwnMap();
+        await transmitBeacon(state.lastGps);
+        if (state.firebaseUrl) await pullFromCloud(false);
         alert('🚨 SINYAL DARURAT SOS TERKIRIM KE ADMINISTRATOR POSKO!');
       }, 2000);
     }
 
     function cancelSosHold() { clearTimeout(sosHoldTimer); }
 
-    function clearMySos() {
+    async function clearMySos() {
       state.sosActive = false;
       document.getElementById('cancelSosBtn').classList.add('hidden');
-      if (state.lastGps) transmitBeacon(state.lastGps);
+      renderUserOwnMap();
+      await transmitBeacon(state.lastGps);
     }
 
     function shareCoordViaWa() {
