@@ -33,7 +33,26 @@ jobs:
           fi
           cp android-overrides/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
           cp android-overrides/strings.xml android/app/src/main/res/values/strings.xml
+          mkdir -p android/app/src/main/java/com/bakoppak/navdar
+          cp android-overrides/SmartwatchBridge.java android/app/src/main/java/com/bakoppak/navdar/SmartwatchBridge.java
           npx cap sync android
+
+      - name: Daftarkan SmartwatchBridge di MainActivity
+        run: |
+          MAIN_JAVA="android/app/src/main/java/com/bakoppak/navdar/MainActivity.java"
+          if [ -f "$MAIN_JAVA" ] && ! grep -q "SmartwatchBridge" "$MAIN_JAVA"; then
+            python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/java/com/bakoppak/navdar/MainActivity.java")
+          src = p.read_text(encoding="utf-8")
+          if "import android.webkit.WebView;" not in src:
+              src = src.replace("import com.getcapacitor.BridgeActivity;", "import android.webkit.WebView;\nimport com.getcapacitor.BridgeActivity;", 1)
+          hook = "\ntry {\n  WebView wv = getBridge().getWebView();\n  if (wv != null) {\n    wv.getSettings().setJavaScriptEnabled(true);\n    wv.addJavascriptInterface(new SmartwatchBridge(wv), \"AndroidHealth\");\n  }\n} catch (Exception ignored) {}\n"
+          if "super.onCreate(savedInstanceState);" in src:
+              src = src.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);" + hook, 1)
+          p.write_text(src, encoding="utf-8")
+          PY
+          fi
 
       - name: Compile Debug APK via Gradle
         working-directory: android
