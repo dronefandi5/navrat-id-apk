@@ -212,11 +212,11 @@
       <form id="loginForm">
         <div class="form-group">
           <label>Username</label>
-          <input type="text" id="loginUsername" placeholder="Contoh: Afidfandi" required autocomplete="off" />
+          <input type="text" id="loginUsername" placeholder="Masukkan username" required autocomplete="off" />
         </div>
         <div class="form-group">
           <label>No. Anggota</label>
-          <input type="text" id="loginNoAnggota" placeholder="Contoh: 1234" required autocomplete="off" />
+          <input type="text" id="loginNoAnggota" placeholder="Masukkan nomor anggota" required autocomplete="off" />
         </div>
         <button type="submit" class="btn-primary" style="width:100%; padding:11px;">MASUK KE SISTEM</button>
       </form>
@@ -248,7 +248,6 @@
     <!-- TAB ADMIN 1: PETA LUAS LIVE BEACON & GPX (POSKO COMMAND CENTER) -->
     <section id="tabAdminMap" class="section hidden">
       <div class="admin-command-layout">
-        <!-- Sidebar Daftar & Detail Anggota -->
         <div class="sidebar-roster">
           <div class="roster-header">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
@@ -274,12 +273,9 @@
           </div>
 
           <div id="beaconRosterList" class="roster-list"></div>
-
-          <!-- Kartu Detail Darurat & Unduh GPX Anggota Terpilih -->
           <div id="selectedMemberCard" class="hidden" style="padding:11px; border-top:1px solid var(--border); background:#111713; max-height:290px; overflow-y:auto;"></div>
         </div>
 
-        <!-- Peta Luas Interaktif -->
         <div class="map-wrapper">
           <div class="map-overlay-bar">
             <select id="adminBasemapSelect" class="btn-sm" onchange="switchBasemap('admin', this.value)">
@@ -328,7 +324,6 @@
         </div>
 
         <div style="display:flex; flex-direction:column; gap:14px;">
-          <!-- PANEL REKAM JEJAK GPX -->
           <div class="card">
             <h3>
               <span>🛰️ Rekam Jejak GPX (Track Recorder)</span>
@@ -350,7 +345,6 @@
             </div>
           </div>
 
-          <!-- PANEL BEACON & DARURAT SOS -->
           <div class="card">
             <h3>🚨 Pengaturan Beacon &amp; Darurat SOS</h3>
             <div class="form-group">
@@ -383,7 +377,6 @@
     <!-- TAB NAVIGASI, GPX STUDIO & KONVERTER DMS <-> LAT/LONG <-> UTM -->
     <section id="tabNavDms" class="section hidden">
       <div class="grid-2">
-        <!-- Pembacaan GPS Real-Time 3 Format -->
         <div class="card">
           <h3>🛰️ GPS Real-Time (Desimal, DMS &amp; UTM) <button class="btn-sm" onclick="refreshGpsOnce()">Perbarui GPS</button></h3>
           <div class="coord-box">
@@ -404,7 +397,6 @@
             <div class="coord-box"><div><small style="color:var(--muted);">BATERAI</small><div id="gpsBatText">- %</div></div></div>
           </div>
 
-          <!-- Manajemen File GPX Cepat -->
           <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
             <strong style="font-size:12px; color:var(--info);">📂 Manajemen File GPX (Impor &amp; Rekam Perangkat Ini)</strong>
             <p style="font-size:11px; color:var(--muted); margin:4px 0 8px;">
@@ -423,7 +415,6 @@
           </div>
         </div>
 
-        <!-- Kalkulator Konversi Dua Arah Lat/Long <-> DMS -->
         <div class="card">
           <h3>🧭 Konverter Koordinat (Lat/Long &harr; DMS &amp; UTM)</h3>
           <div style="margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--border);">
@@ -509,7 +500,7 @@
       </div>
     </section>
 
-    <!-- TAB KHUSUS ADMIN: KELOLA DATA ANGGOTA (MULTI-ADMIN + 8 DATA DIRI) -->
+    <!-- TAB KHUSUS ADMIN: KELOLA DATA ANGGOTA -->
     <section id="tabAdminUsers" class="section hidden">
       <div class="grid-2">
         <div class="card">
@@ -634,49 +625,48 @@
       <div class="card" style="max-width:680px;">
         <h3>☁️ Sinkronisasi Lintas Perangkat (Laptop Web &harr; Android APK)</h3>
         <p style="font-size:12px; color:var(--muted); line-height:1.6; margin-bottom:12px;">
-          Agar data anggota yang Anda input di laptop/HP Admin langsung dikenali saat anggota login dari HP masing-masing—dan pancaran <strong>Live Beacon</strong> serta <strong>Rekam Jejak GPX</strong> seluruh anggota muncul di peta laptop Anda—tempelkan URL <strong>Firebase Realtime Database</strong> gratis Anda di bawah ini.
+          URL <strong>Firebase Realtime Database</strong> sudah terpasang bawaan. Gunakan tombol di bawah bila ingin mengunggah ulang daftar anggota atau menarik data terbaru.
         </p>
         <div class="form-group">
           <label>URL Firebase Realtime Database</label>
-          <input type="url" id="firebaseUrlInput" placeholder="https://nama-project-default-rtdb.asia-southeast1.firebasedatabase.app" />
+          <input type="url" id="firebaseUrlInput" placeholder="https://bakoppak-navdar-default-rtdb.asia-southeast1.firebasedatabase.app" />
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn-primary" onclick="saveFirebaseConfig()">Simpan &amp; Uji Koneksi</button>
           <button onclick="pushAllUsersToCloud()">⬆️ Unggah Semua Data Anggota ke Cloud</button>
           <button onclick="pullFromCloud(true)">⬇️ Tarik Data Terbaru dari Cloud</button>
         </div>
-        <div id="syncLogBox" class="coord-box" style="margin-top:12px;">Status: Belum terhubung ke cloud (menggunakan penyimpanan lokal perangkat).</div>
+        <div id="syncLogBox" class="coord-box" style="margin-top:12px;">Status: Siap sinkronisasi ke Firebase Cloud.</div>
       </div>
     </section>
   </div>
 
   <script>
-    // ========================
-    // 1. STATE & DATA AWAL
-    // ========================
-    const DEFAULT_USERS = [
-      {
-        username: 'Afidfandi',
-        noAnggota: '1234',
-        nama: 'Afid Fandi',
-        golDarah: 'O+',
-        alamat: 'Kendal, Jawa Tengah',
-        jenisKelamin: 'Laki-laki',
-        noWa: '081200001234',
-        divisi: 'SAR & Navigasi',
-        role: 'admin',
-        aktif: true
-      }
-    ];
+    const DEFAULT_FIREBASE_URL = 'https://bakoppak-navdar-default-rtdb.asia-southeast1.firebasedatabase.app';
+    const DEFAULT_USERS = [];
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[<>&"']/g, c => ({
+        '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function escapeXml(str) {
+      return escapeHtml(str);
+    }
 
     const savedGpxRec = JSON.parse(localStorage.getItem('bakoppak_gpx_rec') || 'null');
+    const savedUsers = JSON.parse(localStorage.getItem('bakoppak_users') || 'null');
+    const normalizedUsers = Array.isArray(savedUsers)
+      ? savedUsers.filter(Boolean)
+      : DEFAULT_USERS;
 
     let state = {
-      users: JSON.parse(localStorage.getItem('bakoppak_users') || 'null') || DEFAULT_USERS,
+      users: normalizedUsers,
       beacons: JSON.parse(localStorage.getItem('bakoppak_beacons') || '{}'),
       trails: JSON.parse(localStorage.getItem('bakoppak_trails') || '{}'),
       currentUser: JSON.parse(localStorage.getItem('bakoppak_session') || 'null'),
-      firebaseUrl: localStorage.getItem('bakoppak_firebase_url') || '',
+      firebaseUrl: localStorage.getItem('bakoppak_firebase_url') || DEFAULT_FIREBASE_URL,
       beaconActive: true,
       beaconIntervalMs: 30000,
       sosActive: false,
@@ -693,7 +683,6 @@
       }
     };
 
-    // Jika sebelumnya tertinggal dalam kondisi recording sebelum aplikasi ditutup, lanjutkan timer
     if (state.gpxRecorder.recording && !state.gpxRecorder.paused) {
       state.gpxRecorder.lastTickMs = Date.now();
     }
@@ -711,11 +700,11 @@
       localStorage.setItem('bakoppak_beacons', JSON.stringify(state.beacons));
       localStorage.setItem('bakoppak_trails', JSON.stringify(state.trails));
       localStorage.setItem('bakoppak_gpx_rec', JSON.stringify(state.gpxRecorder));
+      if (state.firebaseUrl) {
+        localStorage.setItem('bakoppak_firebase_url', state.firebaseUrl);
+      }
     }
 
-    // ========================
-    // 2. LOGIN & HAK AKSES
-    // ========================
     document.getElementById('loginForm').addEventListener('submit', async function(e) {
       e.preventDefault();
       const uIn = document.getElementById('loginUsername').value.trim();
@@ -723,16 +712,19 @@
       const errBox = document.getElementById('loginError');
       errBox.classList.add('hidden');
 
+      let cloudStatus = { ok: false };
       if (state.firebaseUrl) {
-        await pullFromCloud(false);
+        cloudStatus = await pullFromCloud(false);
       }
 
       const matched = state.users.find(
-        u => u.username.toLowerCase() === uIn.toLowerCase() && String(u.noAnggota).trim() === noIn
+        u => u && u.username.toLowerCase() === uIn.toLowerCase() && String(u.noAnggota).trim() === noIn
       );
 
       if (!matched) {
-        errBox.textContent = 'Akses ditolak: Username atau No. Anggota belum didaftarkan oleh Administrator.';
+        errBox.textContent = !cloudStatus.ok && state.users.length === 0
+          ? 'Gagal terhubung ke server Cloud. Periksa koneksi internet lalu coba lagi.'
+          : 'Akses ditolak: Username atau No. Anggota belum didaftarkan oleh Administrator.';
         errBox.classList.remove('hidden');
         return;
       }
@@ -749,6 +741,7 @@
 
     function logout() {
       if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = null;
       clearInterval(beaconTimer);
       clearInterval(syncTimer);
       clearInterval(gpxClockTimer);
@@ -759,6 +752,10 @@
     }
 
     function initAppAfterLogin() {
+      clearInterval(beaconTimer);
+      clearInterval(syncTimer);
+      clearInterval(gpxClockTimer);
+
       document.getElementById('loginScreen').classList.add('hidden');
       document.getElementById('appContainer').classList.remove('hidden');
 
@@ -836,9 +833,6 @@
       if (tabId === 'tabUserMap' && userMap) setTimeout(() => userMap.invalidateSize(), 100);
     }
 
-    // ========================
-    // 3. PETA LEAFLET, KARVAK & IMPOR GPX
-    // ========================
     function createBasemaps() {
       return {
         topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: 'OpenTopoMap' }),
@@ -877,7 +871,7 @@
         return;
       }
       const c = mapObj.getCenter();
-      const step = 0.00904; // ~1 km grid
+      const step = 0.00904;
       const lines = L.layerGroup();
       for (let i = -8; i <= 8; i++) {
         const lat = Math.floor(c.lat / step) * step + i * step;
@@ -910,7 +904,6 @@
           let trackCount = 0;
           let wptCount = 0;
 
-          // 1. Parse Tracks (<trk> -> <trkseg> -> <trkpt>)
           xmlDoc.querySelectorAll('trk').forEach(trk => {
             const trkName = trk.querySelector('name')?.textContent || file.name;
             trk.querySelectorAll('trkseg').forEach(seg => {
@@ -929,14 +922,13 @@
                   .bindPopup(`<b>Jalur GPX:</b> ${escapeXml(trkName)} (${latlngs.length} titik)`)
                   .addTo(gpxGroup);
                 L.circleMarker(latlngs[0], { radius: 6, color: '#fff', fillColor: '#22c55e', fillOpacity: 1, weight: 2 })
-                  .bindTooltip(`Start: ${trkName}`, { direction: 'top' }).addTo(gpxGroup);
+                  .bindTooltip(`Start: ${escapeHtml(trkName)}`, { direction: 'top' }).addTo(gpxGroup);
                 L.circleMarker(latlngs[latlngs.length - 1], { radius: 6, color: '#fff', fillColor: '#ef4444', fillOpacity: 1, weight: 2 })
-                  .bindTooltip(`Finish: ${trkName}`, { direction: 'top' }).addTo(gpxGroup);
+                  .bindTooltip(`Finish: ${escapeHtml(trkName)}`, { direction: 'top' }).addTo(gpxGroup);
               }
             });
           });
 
-          // 2. Parse Routes (<rte> -> <rtept>)
           xmlDoc.querySelectorAll('rte').forEach(rte => {
             const rteName = rte.querySelector('name')?.textContent || 'Rute GPX';
             const latlngs = [];
@@ -956,7 +948,6 @@
             }
           });
 
-          // 3. Parse Waypoints (<wpt>)
           xmlDoc.querySelectorAll('wpt').forEach(wpt => {
             const lat = parseFloat(wpt.getAttribute('lat'));
             const lon = parseFloat(wpt.getAttribute('lon'));
@@ -967,7 +958,7 @@
               const ele = wpt.querySelector('ele')?.textContent;
               const dms = decToDms(lat, lon);
               L.circleMarker([lat, lon], { radius: 7, color: '#ffffff', fillColor: '#f59e0b', fillOpacity: 0.95, weight: 2 })
-                .bindTooltip(name, { permanent: true, direction: 'right', offset: [6, 0] })
+                .bindTooltip(escapeHtml(name), { permanent: true, direction: 'right', offset: [6, 0] })
                 .bindPopup(`<div style="color:#111;font-size:12px;"><b>📍 ${escapeXml(name)}</b><br/>${lat.toFixed(6)}, ${lon.toFixed(6)}<br/>${dms.latStr}, ${dms.lonStr}${ele ? `<br/>Elevasi: ${Math.round(parseFloat(ele))} mdpl` : ''}</div>`)
                 .addTo(gpxGroup);
             }
@@ -990,7 +981,7 @@
           const bannerId = target === 'admin' ? 'adminGpxBanner' : 'userGpxBanner';
           const bannerEl = document.getElementById(bannerId);
           bannerEl.classList.remove('hidden');
-          bannerEl.innerHTML = `<span>📂 ${escapeXml(summaryText)}</span> <button class="btn-sm btn-danger" style="padding:2px 6px;font-size:10px;" onclick="clearImportedGpx('${target}')">Hapus</button>`;
+          bannerEl.innerHTML = `<span>📂 ${escapeHtml(summaryText)}</span> <button class="btn-sm btn-danger" style="padding:2px 6px;font-size:10px;" onclick="clearImportedGpx('${target}')">Hapus</button>`;
           document.getElementById('gpxToolSummary').textContent = summaryText;
         } catch (err) {
           alert('Gagal membaca file GPX: ' + err.message);
@@ -1015,9 +1006,6 @@
       document.getElementById('gpxToolSummary').textContent = 'Layer GPX dihapus dari peta.';
     }
 
-    // ========================
-    // 4. REKAM JEJAK GPX & EKSPOR FILE .GPX
-    // ========================
     function haversineKm(lat1, lon1, lat2, lon2) {
       const R = 6371;
       const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -1036,7 +1024,6 @@
       if (last) {
         const dist = haversineKm(last.lat, last.lon, gps.lat, gps.lon);
         const dtSec = (gps.timestamp - last.time) / 1000;
-        // Saring drift GPS diam (< 3 meter dalam < 15 detik) agar jarak tetap akurat
         if (dist < 0.003 && dtSec < 15) return;
         rec.distanceKm += dist;
       }
@@ -1058,7 +1045,6 @@
       rec.paused = false;
       rec.lastTickMs = Date.now();
 
-      // Percepat interval beacon otomatis ke 10 detik saat merekam GPX agar garis di peta Admin mulus
       if (state.beaconIntervalMs > 10000) {
         state.beaconIntervalMs = 10000;
         const sel = document.getElementById('beaconIntervalSelect');
@@ -1145,12 +1131,6 @@
       document.getElementById('gpxPtsText').textContent = `${rec.points.length} titik`;
     }
 
-    function escapeXml(str) {
-      return String(str || '').replace(/[<>&'"]/g, c => ({
-        '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'
-      }[c]));
-    }
-
     function buildGpxXml(trackName, pointsArray) {
       const nowIso = new Date().toISOString();
       const trkpts = pointsArray.map(p => {
@@ -1214,9 +1194,6 @@ ${trkpts}
       triggerGpxDownload(`GPX_${b.username}_${stamp}.gpx`, xml);
     }
 
-    // ========================
-    // 5. GPS & TRANSMISI BEACON + JALUR GPX
-    // ========================
     function initBatteryMonitor() {
       if (navigator.getBattery) {
         navigator.getBattery().then(b => {
@@ -1232,6 +1209,7 @@ ${trkpts}
 
     function startGpsTracking() {
       if (!navigator.geolocation) return;
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
       watchId = navigator.geolocation.watchPosition(
         pos => handleGpsPosition(pos),
         err => console.warn('GPS Error:', err.message),
@@ -1263,7 +1241,6 @@ ${trkpts}
       document.getElementById('gpsAltText').textContent = `${state.lastGps.alt} mdpl`;
       document.getElementById('gpsAccText').textContent = `±${state.lastGps.acc} m`;
 
-      // Rekam titik GPX jika perekam sedang aktif
       if (state.gpxRecorder.recording && !state.gpxRecorder.paused) {
         recordGpxPoint(state.lastGps);
       }
@@ -1279,7 +1256,6 @@ ${trkpts}
     function getCompactGpxTrackForCloud() {
       const pts = state.gpxRecorder.points || [];
       if (pts.length === 0) return [];
-      // Batasi maksimal 500 titik agar ringan saat dikirim via sinyal gunung tipis
       const step = pts.length > 500 ? Math.ceil(pts.length / 500) : 1;
       const compact = [];
       for (let i = 0; i < pts.length; i += step) {
@@ -1336,12 +1312,12 @@ ${trkpts}
       if (state.firebaseUrl) {
         try {
           const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
-          await fetch(`${cleanUrl}/beacons/${encodeURIComponent(key)}.json`, {
+          const res = await fetch(`${cleanUrl}/beacons/${encodeURIComponent(key)}.json`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
           });
-          setCloudBadge(true);
+          setCloudBadge(res.ok);
         } catch (e) {
           setCloudBadge(false);
         }
@@ -1363,26 +1339,23 @@ ${trkpts}
       }, state.beaconIntervalMs);
     }
 
-    // ========================
-    // 6. TAMPILAN ADMIN (PETA LUAS SEMUA USER + GARIS REKAMAN GPX)
-    // ========================
     function renderAdminBeacons() {
       if (!adminMap || state.currentUser.role !== 'admin') return;
       adminLayerGroup.clearLayers();
 
       const divFilter = document.getElementById('filterDivisiMap').value;
       const statFilter = document.getElementById('filterStatusMap').value;
-      const allBeacons = Object.values(state.beacons);
+      const allBeacons = Object.values(state.beacons || {}).filter(Boolean);
 
       const divSet = new Set(state.users.map(u => u.divisi).filter(Boolean));
       const divSelect = document.getElementById('filterDivisiMap');
       const prevDiv = divSelect.value;
       divSelect.innerHTML = '<option value="ALL">Semua Divisi</option>' +
-        Array.from(divSet).map(d => `<option value="${d}">${d}</option>`).join('');
+        Array.from(divSet).map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
       if (Array.from(divSet).includes(prevDiv)) divSelect.value = prevDiv;
 
       const now = Date.now();
-      let filtered = allBeacons.filter(b => {
+      const filtered = allBeacons.filter(b => {
         const isOnline = (now - b.updatedAt) < 5 * 60 * 1000;
         if (divFilter !== 'ALL' && b.divisi !== divFilter) return false;
         if (statFilter === 'ONLINE' && !isOnline) return false;
@@ -1413,7 +1386,7 @@ ${trkpts}
         item.className = 'member-beacon-item' + (b.sos ? ' sos-active' : '');
         item.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; flex-wrap:wrap;">
-            <strong>${b.nama} <small style="color:var(--muted);">(${b.noAnggota})</small></strong>
+            <strong>${escapeHtml(b.nama)} <small style="color:var(--muted);">(${escapeHtml(b.noAnggota)})</small></strong>
             <div style="display:flex; gap:4px;">
               ${b.gpxRecording ? '<span class="badge badge-rec">🔴 MEREKAM GPX</span>' : ''}
               ${b.sos ? '<span class="badge badge-sos">SOS DARURAT</span>' :
@@ -1421,17 +1394,16 @@ ${trkpts}
             </div>
           </div>
           <div style="font-size:11px; color:var(--muted); margin-top:4px;">
-            Divisi: <strong>${b.divisi}</strong> • Gol. Darah: <strong style="color:var(--amber);">${b.golDarah}</strong>
+            Divisi: <strong>${escapeHtml(b.divisi)}</strong> • Gol. Darah: <strong style="color:var(--amber);">${escapeHtml(b.golDarah)}</strong>
           </div>
           <div style="font-size:11px; color:var(--muted); margin-top:2px;">
-            Elevasi: ${b.alt || 0} mdpl • Update: ${timeStr} ${b.battery != null ? '• 🔋' + b.battery + '%' : ''}
+            Elevasi: ${Number(b.alt || 0)} mdpl • Update: ${escapeHtml(timeStr)} ${b.battery != null ? '• 🔋' + Number(b.battery) + '%' : ''}
           </div>
-          ${(b.gpxRecording || hasGpxTrack) ? `<div style="font-size:11px; color:#fdba74; margin-top:3px;">〰️ Jejak GPX: <strong>${b.gpxDistanceKm || 0} km</strong> (${b.gpxPointsCount || b.gpxTrack.length} titik)</div>` : ''}
+          ${(b.gpxRecording || hasGpxTrack) ? `<div style="font-size:11px; color:#fdba74; margin-top:3px;">〰️ Jejak GPX: <strong>${Number(b.gpxDistanceKm || 0)} km</strong> (${Number(b.gpxPointsCount || b.gpxTrack.length)} titik)</div>` : ''}
         `;
         item.onclick = () => focusMemberBeacon(b);
         rosterEl.appendChild(item);
 
-        // Marker di Peta Luas Admin
         const color = b.sos ? '#ef4444' : (b.gpxRecording ? '#f97316' : (isOnline ? '#4ade80' : '#94a3b8'));
         const marker = L.circleMarker([b.lat, b.lon], {
           radius: b.sos ? 11 : 8,
@@ -1441,20 +1413,19 @@ ${trkpts}
           fillOpacity: 0.95
         }).addTo(adminLayerGroup);
 
-        marker.bindTooltip(`${b.nama} (${b.divisi})${b.gpxRecording ? ' [GPX]' : ''}${b.sos ? ' [SOS!]' : ''}`, { permanent: true, direction: 'top', offset: [0, -8] });
+        marker.bindTooltip(`${escapeHtml(b.nama)} (${escapeHtml(b.divisi)})${b.gpxRecording ? ' [GPX]' : ''}${b.sos ? ' [SOS!]' : ''}`, { permanent: true, direction: 'top', offset: [0, -8] });
         marker.bindPopup(`
           <div style="color:#111; font-size:12px; min-width:215px;">
-            <strong>${b.nama} (${b.noAnggota})</strong><br/>
-            Divisi: ${b.divisi} | Gol. Darah: <b>${b.golDarah}</b><br/>
-            Lat/Lon: ${b.lat.toFixed(6)}, ${b.lon.toFixed(6)}<br/>
-            DMS: ${dms.latStr}, ${dms.lonStr}<br/>
-            Elevasi: ${b.alt || 0} mdpl | Update: ${timeStr}
-            ${(b.gpxRecording || hasGpxTrack) ? `<br/><b>Rekam GPX:</b> ${b.gpxDistanceKm || 0} km (${b.gpxPointsCount || b.gpxTrack.length} titik)` : ''}
+            <strong>${escapeHtml(b.nama)} (${escapeHtml(b.noAnggota)})</strong><br/>
+            Divisi: ${escapeHtml(b.divisi)} | Gol. Darah: <b>${escapeHtml(b.golDarah)}</b><br/>
+            Lat/Lon: ${Number(b.lat).toFixed(6)}, ${Number(b.lon).toFixed(6)}<br/>
+            DMS: ${escapeHtml(dms.latStr)}, ${escapeHtml(dms.lonStr)}<br/>
+            Elevasi: ${Number(b.alt || 0)} mdpl | Update: ${escapeHtml(timeStr)}
+            ${(b.gpxRecording || hasGpxTrack) ? `<br/><b>Rekam GPX:</b> ${Number(b.gpxDistanceKm || 0)} km (${Number(b.gpxPointsCount || b.gpxTrack.length)} titik)` : ''}
           </div>
         `);
         marker.on('click', () => showSelectedMemberCard(b));
 
-        // Gambar Garis Jejak Otomatis di Peta Admin
         if (state.showTrails) {
           if (hasGpxTrack) {
             const gpxLatLngs = b.gpxTrack.map(p => [p[0], p[1]]);
@@ -1479,33 +1450,34 @@ ${trkpts}
       const utm = latLonToUtm(b.lat, b.lon);
       const waClean = String(b.noWa || '').replace(/^0/, '62').replace(/[^0-9]/g, '');
       const hasGpx = (Array.isArray(b.gpxTrack) && b.gpxTrack.length > 0) || (state.trails[b.username.toLowerCase()]?.length > 0);
+      const safeUsernameAttr = encodeURIComponent(b.username);
       const card = document.getElementById('selectedMemberCard');
       card.classList.remove('hidden');
       card.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="color:var(--accent); font-size:13px;">🪪 PROFIL DARURAT: ${b.nama}</strong>
+          <strong style="color:var(--accent); font-size:13px;">🪪 PROFIL DARURAT: ${escapeHtml(b.nama)}</strong>
           <button class="btn-sm" onclick="document.getElementById('selectedMemberCard').classList.add('hidden')">✕</button>
         </div>
         <div style="font-size:11px; line-height:1.55;">
-          <div><strong>No. Anggota:</strong> ${b.noAnggota} | <strong>Username:</strong> ${b.username}</div>
-          <div><strong>Divisi:</strong> ${b.divisi} | <strong>Gol. Darah:</strong> <span style="color:var(--amber); font-weight:700;">${b.golDarah}</span> | <strong>JK:</strong> ${b.jenisKelamin}</div>
-          <div><strong>Alamat:</strong> ${b.alamat}</div>
-          <div><strong>Desimal:</strong> ${b.lat.toFixed(6)}, ${b.lon.toFixed(6)}</div>
-          <div><strong>DMS:</strong> ${dms.latStr} | ${dms.lonStr}</div>
-          <div><strong>UTM:</strong> ${utm.zone} ${utm.easting}mE ${utm.northing}mN (${b.alt || 0} mdpl)</div>
-          ${hasGpx ? `<div style="color:#fdba74;"><strong>Jejak GPX Tersedia:</strong> ${b.gpxDistanceKm || 0} km (${b.gpxPointsCount || (b.gpxTrack ? b.gpxTrack.length : 0)} titik)</div>` : ''}
+          <div><strong>No. Anggota:</strong> ${escapeHtml(b.noAnggota)} | <strong>Username:</strong> ${escapeHtml(b.username)}</div>
+          <div><strong>Divisi:</strong> ${escapeHtml(b.divisi)} | <strong>Gol. Darah:</strong> <span style="color:var(--amber); font-weight:700;">${escapeHtml(b.golDarah)}</span> | <strong>JK:</strong> ${escapeHtml(b.jenisKelamin)}</div>
+          <div><strong>Alamat:</strong> ${escapeHtml(b.alamat)}</div>
+          <div><strong>Desimal:</strong> ${Number(b.lat).toFixed(6)}, ${Number(b.lon).toFixed(6)}</div>
+          <div><strong>DMS:</strong> ${escapeHtml(dms.latStr)} | ${escapeHtml(dms.lonStr)}</div>
+          <div><strong>UTM:</strong> ${escapeHtml(utm.zone)} ${utm.easting}mE ${utm.northing}mN (${Number(b.alt || 0)} mdpl)</div>
+          ${hasGpx ? `<div style="color:#fdba74;"><strong>Jejak GPX Tersedia:</strong> ${Number(b.gpxDistanceKm || 0)} km (${Number(b.gpxPointsCount || (b.gpxTrack ? b.gpxTrack.length : 0))} titik)</div>` : ''}
         </div>
         <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
-          <a href="https://wa.me/${waClean}" target="_blank" style="text-decoration:none;">
-            <button class="btn-primary btn-sm" style="width:100%;">📞 Hubungi WA (${b.noWa})</button>
+          <a href="https://wa.me/${escapeHtml(waClean)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+            <button class="btn-primary btn-sm" style="width:100%;">📞 Hubungi WA (${escapeHtml(b.noWa)})</button>
           </a>
-          ${hasGpx ? `<button class="btn-info btn-sm" style="width:100%;" onclick="downloadMemberGpxByAdmin('${b.username}')">💾 Unduh File .GPX Anggota Ini</button>` : ''}
+          ${hasGpx ? `<button class="btn-info btn-sm" style="width:100%;" onclick="downloadMemberGpxByAdmin(decodeURIComponent('${safeUsernameAttr}'))">💾 Unduh File .GPX Anggota Ini</button>` : ''}
         </div>
       `;
     }
 
     function fitAllBeacons() {
-      const pts = Object.values(state.beacons).map(b => [b.lat, b.lon]);
+      const pts = Object.values(state.beacons).filter(Boolean).map(b => [b.lat, b.lon]);
       if (pts.length > 0) adminMap.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
     }
 
@@ -1514,15 +1486,11 @@ ${trkpts}
       renderAdminBeacons();
     }
 
-    // ========================
-    // 7. TAMPILAN USER BIASA (HANYA LOKASI SENDIRI + REKAMAN GPX SENDIRI)
-    // ========================
     function renderUserOwnMap() {
       if (!userMap) return;
       userLayerGroup.clearLayers();
       const u = state.currentUser;
 
-      // Gambar garis jejak GPX yang sedang direkam pengguna sendiri
       const gpxPts = state.gpxRecorder.points || [];
       if (gpxPts.length > 1) {
         const latlngs = gpxPts.map(p => [p.lat, p.lon]);
@@ -1536,11 +1504,11 @@ ${trkpts}
       L.circleMarker([lat, lon], {
         radius: 9, fillColor: state.sosActive ? '#ef4444' : '#4ade80',
         color: '#fff', weight: 2, fillOpacity: 0.95
-      }).addTo(userLayerGroup).bindTooltip(`${u.nama} (Posisi Anda)`, { permanent: true, direction: 'top' });
+      }).addTo(userLayerGroup).bindTooltip(`${escapeHtml(u.nama)} (Posisi Anda)`, { permanent: true, direction: 'top' });
 
       document.getElementById('userLiveCoordSummary').innerHTML = `
         <div class="coord-box"><div><small style="color:var(--muted);">KOORDINAT SAYA (DESIMAL)</small><div>${lat.toFixed(6)}, ${lon.toFixed(6)}</div></div></div>
-        <div class="coord-box"><div><small style="color:var(--muted);">KOORDINAT SAYA (DMS)</small><div>${dms.latStr} | ${dms.lonStr} (${alt} mdpl)</div></div></div>
+        <div class="coord-box"><div><small style="color:var(--muted);">KOORDINAT SAYA (DMS)</small><div>${escapeHtml(dms.latStr)} | ${escapeHtml(dms.lonStr)} (${alt} mdpl)</div></div></div>
       `;
     }
 
@@ -1592,9 +1560,6 @@ ${trkpts}
       }
     }
 
-    // ========================
-    // 8. KELOLA ANGGOTA & MULTI-ADMIN (KHUSUS ADMIN)
-    // ========================
     document.getElementById('memberForm').addEventListener('submit', function(e) {
       e.preventDefault();
       if (state.currentUser.role !== 'admin') return;
@@ -1640,21 +1605,27 @@ ${trkpts}
         u.divisi.toLowerCase().includes(q)
       );
 
-      tbody.innerHTML = filtered.map(u => `
-        <tr>
-          <td><strong>${u.username}</strong></td>
-          <td>${u.noAnggota}</td>
-          <td>${u.nama}</td>
-          <td>${u.role === 'admin' ? '<span class="badge badge-admin">Administrator</span>' : '<span class="badge badge-offline">User Biasa</span>'}</td>
-          <td>${u.divisi}</td>
-          <td><strong>${u.golDarah}</strong></td>
-          <td>${u.noWa}</td>
-          <td>
-            <button class="btn-sm" onclick="editMember('${u.username}')">Edit</button>
-            ${u.username.toLowerCase() !== 'afidfandi' ? `<button class="btn-danger btn-sm" onclick="deleteMember('${u.username}')">Hapus</button>` : ''}
-          </td>
-        </tr>
-      `).join('');
+      const adminCount = state.users.filter(u => u.role === 'admin').length;
+
+      tbody.innerHTML = filtered.map(u => {
+        const canDelete = !(u.role === 'admin' && adminCount <= 1);
+        const safeAttr = encodeURIComponent(u.username);
+        return `
+          <tr>
+            <td><strong>${escapeHtml(u.username)}</strong></td>
+            <td>${escapeHtml(u.noAnggota)}</td>
+            <td>${escapeHtml(u.nama)}</td>
+            <td>${u.role === 'admin' ? '<span class="badge badge-admin">Administrator</span>' : '<span class="badge badge-offline">User Biasa</span>'}</td>
+            <td>${escapeHtml(u.divisi)}</td>
+            <td><strong>${escapeHtml(u.golDarah)}</strong></td>
+            <td>${escapeHtml(u.noWa)}</td>
+            <td>
+              <button class="btn-sm" onclick="editMember(decodeURIComponent('${safeAttr}'))">Edit</button>
+              ${canDelete ? `<button class="btn-danger btn-sm" onclick="deleteMember(decodeURIComponent('${safeAttr}'))">Hapus</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function editMember(username) {
@@ -1675,6 +1646,11 @@ ${trkpts}
     }
 
     function deleteMember(username) {
+      const target = state.users.find(u => u.username.toLowerCase() === username.toLowerCase());
+      const adminCount = state.users.filter(u => u.role === 'admin').length;
+      if (target && target.role === 'admin' && adminCount <= 1) {
+        return alert('Minimal harus ada 1 akun Administrator aktif.');
+      }
       if (!confirm(`Hapus anggota "${username}" dari sistem?`)) return;
       state.users = state.users.filter(u => u.username.toLowerCase() !== username.toLowerCase());
       delete state.beacons[username.toLowerCase()];
@@ -1726,9 +1702,6 @@ ${trkpts}
       reader.readAsText(file);
     }
 
-    // ========================
-    // 9. SINKRONISASI CLOUD (FIREBASE REST API)
-    // ========================
     function setCloudBadge(ok) {
       const el = document.getElementById('cloudStatusBadge');
       el.textContent = ok ? 'CLOUD ONLINE' : 'LOKAL / OFFLINE';
@@ -1736,14 +1709,9 @@ ${trkpts}
     }
 
     async function saveFirebaseConfig() {
-      const url = document.getElementById('firebaseUrlInput').value.trim().replace(/\/$/, '');
+      const url = (document.getElementById('firebaseUrlInput').value.trim() || DEFAULT_FIREBASE_URL).replace(/\/$/, '');
       state.firebaseUrl = url;
       localStorage.setItem('bakoppak_firebase_url', url);
-      if (!url) {
-        setCloudBadge(false);
-        document.getElementById('syncLogBox').textContent = 'Status: URL Cloud dikosongkan (Mode Lokal).';
-        return;
-      }
       await pushAllUsersToCloud();
       await pullFromCloud(true);
       clearInterval(syncTimer);
@@ -1754,11 +1722,12 @@ ${trkpts}
       if (!state.firebaseUrl) return;
       try {
         const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
-        await fetch(`${cleanUrl}/users.json`, {
+        const res = await fetch(`${cleanUrl}/users.json`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(state.users)
         });
+        if (!res.ok) throw new Error('HTTP error');
         setCloudBadge(true);
         document.getElementById('syncLogBox').textContent = 'Berhasil mengunggah daftar anggota & admin ke Cloud (' + new Date().toLocaleTimeString() + ').';
       } catch (e) {
@@ -1768,13 +1737,15 @@ ${trkpts}
     }
 
     async function pullFromCloud(showAlert) {
-      if (!state.firebaseUrl) return;
+      if (!state.firebaseUrl) return { ok: false };
       try {
         const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
         const [uRes, bRes] = await Promise.all([
           fetch(`${cleanUrl}/users.json`),
           fetch(`${cleanUrl}/beacons.json`)
         ]);
+        if (!uRes.ok || !bRes.ok) throw new Error('HTTP error');
+
         const usersData = await uRes.json();
         const beaconsData = await bRes.json();
 
@@ -1782,7 +1753,11 @@ ${trkpts}
           state.users = usersData.filter(Boolean);
         }
         if (beaconsData && typeof beaconsData === 'object') {
-          state.beacons = { ...state.beacons, ...beaconsData };
+          state.beacons = beaconsData;
+          const activeKeys = new Set(Object.keys(beaconsData));
+          Object.keys(state.trails).forEach(k => {
+            if (!activeKeys.has(k)) delete state.trails[k];
+          });
           Object.values(beaconsData).forEach(b => {
             if (!b || !b.username) return;
             const k = b.username.toLowerCase();
@@ -1792,16 +1767,24 @@ ${trkpts}
               state.trails[k].push([b.lat, b.lon]);
             }
           });
+        } else if (beaconsData === null) {
+          state.beacons = {};
+          state.trails = {};
         }
+
         saveLocal();
         setCloudBadge(true);
         if (state.currentUser && state.currentUser.role === 'admin') {
           renderAdminBeacons();
           renderMembersTable();
         }
-        if (showAlert) document.getElementById('syncLogBox').textContent = 'Sinkronisasi Cloud berhasil (' + new Date().toLocaleTimeString() + ').';
+        if (showAlert) {
+          document.getElementById('syncLogBox').textContent = 'Sinkronisasi Cloud berhasil (' + new Date().toLocaleTimeString() + ').';
+        }
+        return { ok: true };
       } catch (e) {
         setCloudBadge(false);
+        return { ok: false };
       }
     }
 
@@ -1809,9 +1792,6 @@ ${trkpts}
       pullFromCloud(true);
     }
 
-    // ========================
-    // 10. KONVERTER DMS <-> LAT/LONG <-> UTM & RESECTION
-    // ========================
     function decToDms(lat, lon) {
       function fmt(val, posChar, negChar) {
         const dir = val < 0 ? negChar : posChar;
@@ -1917,7 +1897,7 @@ ${trkpts}
       const resLat = lat1 + t * dy1;
       const dms = decToDms(resLat, resLon);
       document.getElementById('resectionResult').innerHTML =
-        `<div><strong>Estimasi Posisi:</strong> ${resLat.toFixed(6)}, ${resLon.toFixed(6)}<br/><small>${dms.latStr} | ${dms.lonStr}</small></div>`;
+        `<div><strong>Estimasi Posisi:</strong> ${resLat.toFixed(6)}, ${resLon.toFixed(6)}<br/><small>${escapeHtml(dms.latStr)} | ${escapeHtml(dms.lonStr)}</small></div>`;
     }
 
     function enableCompassSensor() {
