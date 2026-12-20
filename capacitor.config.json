@@ -1,6 +1,6 @@
 {
-  "appId": "id.navrat.sar",
-  "appName": "NAVRAT ID",
+  "appId": "id.bakoppak.navdar",
+  "appName": "BAKOPPAK NAVDAR",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {
