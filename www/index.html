@@ -105,7 +105,7 @@
       <form id="loginForm">
         <div class="form-group"><label>Username</label><input type="text" id="loginUsername" required autocomplete="off" /></div>
         <div class="form-group"><label>No. Anggota</label><input type="text" id="loginNoAnggota" required autocomplete="off" /></div>
-        <button type="submit" class="btn-primary" style="width:100%;padding:11px;">MASUK KE SISTEM</button>
+        <button type="submit" id="loginSubmitBtn" class="btn-primary" style="width:100%;padding:11px;">MASUK KE SISTEM</button>
       </form>
     </div>
   </div>
@@ -628,16 +628,25 @@
       } catch(_) { if (state.weatherCache) renderWeatherUi(state.weatherCache); }
     }
 
+    let isLoggingIn = false;
     loginForm.addEventListener('submit', async e => {
       e.preventDefault();
-      const uIn = loginUsername.value.trim(), noIn = loginNoAnggota.value.trim();
-      loginError.classList.add('hidden');
-      let cloud = { ok:false };
-      if (state.firebaseUrl) cloud = await pullFromCloud(false);
-      const m = state.users.find(u => u && String(u.username || '').toLowerCase()===uIn.toLowerCase() && String(u.noAnggota ?? '').trim()===noIn);
-      if (!m) { loginError.textContent = !cloud.ok && !state.users.length ? 'Gagal terhubung ke Cloud.' : 'Username atau No. Anggota tidak terdaftar (cek field username & noAnggota di Firebase).'; loginError.classList.remove('hidden'); return; }
-      if (m.aktif===false || m.aktif==='false') { loginError.textContent = 'Akun Nonaktif.'; loginError.classList.remove('hidden'); return; }
-      state.currentUser = m; localStorage.setItem('bakoppak_session', JSON.stringify(m)); initAppAfterLogin();
+      if (isLoggingIn) return;
+      isLoggingIn = true;
+      loginSubmitBtn.disabled = true;
+      try {
+        const uIn = loginUsername.value.trim(), noIn = loginNoAnggota.value.trim();
+        loginError.classList.add('hidden');
+        let cloud = { ok:false };
+        if (state.firebaseUrl) cloud = await pullFromCloud(false);
+        const m = state.users.find(u => u && String(u.username || '').toLowerCase()===uIn.toLowerCase() && String(u.noAnggota ?? '').trim()===noIn);
+        if (!m) { loginError.textContent = !cloud.ok && !state.users.length ? 'Gagal terhubung ke Cloud.' : 'Username atau No. Anggota tidak terdaftar (cek field username & noAnggota di Firebase).'; loginError.classList.remove('hidden'); return; }
+        if (m.aktif===false || m.aktif==='false') { loginError.textContent = 'Akun Nonaktif.'; loginError.classList.remove('hidden'); return; }
+        state.currentUser = m; localStorage.setItem('bakoppak_session', JSON.stringify(m)); initAppAfterLogin();
+      } finally {
+        isLoggingIn = false;
+        loginSubmitBtn.disabled = false;
+      }
     });
     function logout() {
       if (watchId!==null) navigator.geolocation.clearWatch(watchId);
@@ -1058,7 +1067,7 @@
     function latLonToUtm(lat,lon){const z=Math.floor((lon+180)/6)+1,b=lat>=0?'N':'M',k0=.9996,a=6378137,e2=.00669438,ep2=e2/(1-e2),lr=lat*Math.PI/180,lor=lon*Math.PI/180,l0=((z-1)*6-180+3)*Math.PI/180,N=a/Math.sqrt(1-e2*Math.sin(lr)**2),T=Math.tan(lr)**2,C=ep2*Math.cos(lr)**2,A=Math.cos(lr)*(lor-l0),M=a*((1-e2/4-3*e2**2/64)*lr-(3*e2/8+3*e2**2/32)*Math.sin(2*lr)+(15*e2**2/256)*Math.sin(4*lr));let no=k0*(M+N*Math.tan(lr)*(A**2/2+(5-T+9*C+4*C**2)*A**4/24));if(lat<0)no+=1e7;return{zone:`${z}${b}`,easting:Math.round(5e5+k0*N*(A+(1-T+C)*A**3/6)),northing:Math.round(no)};}
     let lastDec=null,lastDms=null;
     function convertFromDecimal(){const lat=+convDecLat.value,lon=+convDecLon.value;if(!isValidLatLon(lat,lon))return;lastDec={lat,lon};const d=decToDms(lat,lon),u=latLonToUtm(lat,lon);convDecToDmsOut.textContent=`${d.latStr} | ${d.lonStr}`;convDecToUtmOut.textContent=`UTM: ${u.zone} ${u.easting}mE ${u.northing}mN`;}
-    function convertFromDms(){let lat=(+dmsLatD||0)+(+dmsLatM||0)/60+(+dmsLatS||0)/3600;if(dmsLatDir.value==='S')lat=-lat;let lon=(+dmsLonD||0)+(+dmsLonM||0)/60+(+dmsLonS||0)/3600;if(dmsLonDir.value==='W')lon=-lon;if(!isValidLatLon(lat,lon))return;lastDms={lat,lon};const u=latLonToUtm(lat,lon);convDmsToDecOut.textContent=`${lat.toFixed(6)}, ${lon.toFixed(6)}`;convDmsToUtmOut.textContent=`UTM: ${u.zone} ${u.easting}mE ${u.northing}mN`;}
+    function convertFromDms(){let lat=(+(dmsLatD.value)||0)+(+(dmsLatM.value)||0)/60+(+(dmsLatS.value)||0)/3600;if(dmsLatDir.value==='S')lat=-lat;let lon=(+(dmsLonD.value)||0)+(+(dmsLonM.value)||0)/60+(+(dmsLonS.value)||0)/3600;if(dmsLonDir.value==='W')lon=-lon;if(!isValidLatLon(lat,lon))return;lastDms={lat,lon};const u=latLonToUtm(lat,lon);convDmsToDecOut.textContent=`${lat.toFixed(6)}, ${lon.toFixed(6)}`;convDmsToUtmOut.textContent=`UTM: ${u.zone} ${u.easting}mE ${u.northing}mN`;}
     function plotConvertedToMap(s){const p=s==='dec'?lastDec:lastDms;if(!p)return;const m=state.currentUser.role==='admin'?adminMap:userMap;switchTab(state.currentUser.role==='admin'?'tabAdminMap':'tabUserMap');setTimeout(()=>m?.setView([p.lat,p.lon],16),150);}
     function calculateResection(){const[a,b,c,d,e,f]=[resLat1,resLon1,resAz1,resLat2,resLon2,resAz2].map(x=>+x.value);if([a,b,c,d,e,f].some(isNaN))return;const ba1=((c+180)%360)*Math.PI/180,ba2=((f+180)%360)*Math.PI/180,dx1=Math.sin(ba1),dy1=Math.cos(ba1),dx2=Math.sin(ba2),dy2=Math.cos(ba2),den=dx1*dy2-dy1*dx2;if(Math.abs(den)<1e-6)return;const t=((d-b)*dy2-(c-a)*dx2)/den,rl=a+t*dy1,ro=b+t*dx1,dms=decToDms(rl,ro);resectionResult.textContent=`${dms.latStr} | ${dms.lonStr}`;}
     function enableCompassSensor(){if(compassSensorBound)return;compassSensorBound=true;window.addEventListener('deviceorientation',e=>{const h=typeof e.webkitCompassHeading==='number'?e.webkitCompassHeading:(e.alpha!=null?(360-e.alpha)%360:null);if(h==null)return;const deg=Math.round(h)%360;compassNeedle.style.transform=`rotate(${-deg}deg)`;headingDegText.textContent=deg+'°';backAzimuthText.textContent=((deg+180)%360)+'°';},true);}
