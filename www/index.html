@@ -1122,6 +1122,7 @@
       beacons: safeJsonParse(localStorage.getItem('bakoppak_beacons'), {}),
       trails: safeJsonParse(localStorage.getItem('bakoppak_trails'), {}),
       waypoints: safeJsonParse(localStorage.getItem('bakoppak_waypoints'), []),
+      deletedWaypointIds: safeJsonParse(localStorage.getItem('bakoppak_deleted_waypoints'), {}),
       activeWaypointId: localStorage.getItem('bakoppak_active_wpt') || null,
       polygons: safeJsonParse(localStorage.getItem('bakoppak_polygons_admin'), []),
       deletedPolygonIds: safeJsonParse(localStorage.getItem('bakoppak_deleted_polygons'), {}),
@@ -1170,6 +1171,7 @@
     let needleContinuousDeg = null;
     let targetArrowContinuousDeg = null;
     let isSyncingPolygons = false;
+    let isSyncingWaypoints = false;
     let isDownloadingMapArea = false;
 
     /* ==================== OFFLINE TILE CACHE (CACHE STORAGE + FALLBACK DATA TERAKHIR) ==================== */
@@ -1402,6 +1404,7 @@
         ['bakoppak_trails', JSON.stringify(state.trails)],
         ['bakoppak_gpx_rec', JSON.stringify(state.gpxRecorder)],
         ['bakoppak_waypoints', JSON.stringify(state.waypoints)],
+        ['bakoppak_deleted_waypoints', JSON.stringify(state.deletedWaypointIds)],
         ['bakoppak_polygons_admin', JSON.stringify(state.polygons)],
         ['bakoppak_deleted_polygons', JSON.stringify(state.deletedPolygonIds)],
         ['bakoppak_health_profile', JSON.stringify(state.healthProfile)],
@@ -1591,6 +1594,7 @@
       });
       if (tabId === 'tabAdminMap' && adminMap) setTimeout(() => { adminMap.invalidateSize(); renderWaypointsOnMaps(); renderPolygonsUi(); }, 100);
       if (tabId === 'tabUserMap' && userMap) setTimeout(() => { userMap.invalidateSize(); renderWaypointsOnMaps(); renderPolygonsUi(); }, 100);
+      if (tabId === 'tabNavDms') renderWaypointsList();
       if (tabId === 'tabWeather') refreshWeatherNow(false);
       if (tabId === 'tabHealthWatch' && state.currentUser.role === 'admin') renderAdminHealthMonitor();
     }
@@ -1741,9 +1745,21 @@
       if (target === 'admin') adminKarvakLayer = lines; else userKarvakLayer = lines;
     }
 
-    /* ==================== WAYPOINT ==================== */
+    /* ==================== WAYPOINT (TERMASUK KIRIM USER <-> ADMIN) ==================== */
+    function canCurrentUserSeeWaypoint(w) {
+      if (!w || !state.currentUser) return false;
+      const me = state.currentUser.username.toLowerCase();
+      if (state.currentUser.role === 'admin') return true;
+      const owner = String(w.createdBy || '').toLowerCase();
+      const targetUser = String(w.targetUser || '').toLowerCase();
+      if (!owner && !targetUser) return true; // waypoint lokal lama
+      return owner === me || targetUser === me || targetUser === 'all';
+    }
+
     function addWaypointObject(name, lat, lon, focusOnMap) {
       const dms = decToDms(lat, lon);
+      const u = state.currentUser;
+      const isAdmin = u?.role === 'admin';
       const wpt = {
         id: 'wpt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         name,
@@ -1751,15 +1767,23 @@
         lon: Number(lon),
         dmsLat: dms.latStr,
         dmsLon: dms.lonStr,
+        createdBy: u ? u.username : '',
+        createdByName: u ? u.nama : '',
+        createdByRole: u ? u.role : 'user',
+        sentToAdmin: isAdmin,
+        targetUser: '',
+        targetUserName: '',
+        updatedAt: Date.now(),
         createdAt: Date.now()
       };
+      delete state.deletedWaypointIds[wpt.id];
       state.waypoints.push(wpt);
       saveLocal();
       renderWaypointsList();
       renderWaypointsOnMaps();
+      if (state.firebaseUrl) pushWaypointsToCloud();
 
       if (focusOnMap) {
-        const isAdmin = state.currentUser.role === 'admin';
         switchTab(isAdmin ? 'tabAdminMap' : 'tabUserMap');
         const mapObj = isAdmin ? adminMap : userMap;
         if (mapObj) {
@@ -1768,6 +1792,80 @@
             mapObj.setView([wpt.lat, wpt.lon], 16);
           }, 150);
         }
+      }
+    }
+
+    async function sendUserWaypointToAdmin(wptId) {
+      if (!state.currentUser || state.currentUser.role === 'admin') return;
+      const wpt = state.waypoints.find(w => w.id === wptId);
+      if (!wpt) return;
+      wpt.sentToAdmin = true;
+      wpt.sentAt = Date.now();
+      wpt.updatedAt = Date.now();
+      saveLocal();
+      renderWaypointsList();
+      renderWaypointsOnMaps();
+      if (state.firebaseUrl) await pushWaypointsToCloud();
+      alert(`Waypoint "${wpt.name}" berhasil dikirim ke Administrator Posko!`);
+    }
+
+    async function sendAdminWaypointToUser(wptId) {
+      if (!state.currentUser || state.currentUser.role !== 'admin') return;
+      const wpt = state.waypoints.find(w => w.id === wptId);
+      if (!wpt) return;
+      const sel = document.getElementById(`wptTargetSel_${wptId}`);
+      const targetVal = sel ? sel.value : '';
+      if (!targetVal) return alert('Pilih user tujuan terlebih dahulu sebelum mengirim waypoint.');
+      const targetObj = state.users.find(u => u && u.username.toLowerCase() === targetVal.toLowerCase());
+      wpt.targetUser = targetVal;
+      wpt.targetUserName = targetVal === 'ALL' ? 'Semua Anggota' : (targetObj ? `${targetObj.nama} (${targetObj.noAnggota})` : targetVal);
+      wpt.sentAt = Date.now();
+      wpt.updatedAt = Date.now();
+      saveLocal();
+      renderWaypointsList();
+      renderWaypointsOnMaps();
+      if (state.firebaseUrl) await pushWaypointsToCloud();
+      alert(`Waypoint "${wpt.name}" berhasil dikirim ke ${wpt.targetUserName}!`);
+    }
+
+    async function pushWaypointsToCloud() {
+      if (!state.firebaseUrl || !state.currentUser || isSyncingWaypoints || navigator.onLine === false) return;
+      isSyncingWaypoints = true;
+      try {
+        const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
+        const res = await fetch(`${cleanUrl}/shared_waypoints.json`);
+        const remote = res.ok ? await res.json() : [];
+        const remoteArr = Array.isArray(remote) ? remote.filter(Boolean) : [];
+        const mapById = new Map();
+        remoteArr.forEach(w => { if (w && w.id) mapById.set(w.id, w); });
+
+        const myUsername = state.currentUser.username.toLowerCase();
+        const isAdmin = state.currentUser.role === 'admin';
+        for (const [id, item] of mapById.entries()) {
+          const itemOwner = String(item.createdBy || '').toLowerCase();
+          const deletedAt = state.deletedWaypointIds[id] || 0;
+          if (deletedAt && deletedAt >= (item.updatedAt || item.createdAt || 0)) {
+            mapById.delete(id);
+            continue;
+          }
+          if ((isAdmin || itemOwner === myUsername) && !state.waypoints.some(lw => lw.id === id)) {
+            mapById.delete(id);
+          }
+        }
+        state.waypoints.forEach(lw => {
+          if (lw && lw.id && !state.deletedWaypointIds[lw.id]) mapById.set(lw.id, lw);
+        });
+        const merged = Array.from(mapById.values());
+        state.waypoints = merged;
+        saveLocal();
+
+        await fetch(`${cleanUrl}/shared_waypoints.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(merged)
+        });
+      } catch (e) {} finally {
+        isSyncingWaypoints = false;
       }
     }
 
@@ -1848,8 +1946,16 @@
       document.getElementById('compassWaypointStatus').classList.add('hidden');
     }
 
-    function deleteWaypoint(wptId) {
+    async function deleteWaypoint(wptId) {
+      const wpt = state.waypoints.find(w => w.id === wptId);
+      if (!wpt) return;
+      const isAdmin = state.currentUser.role === 'admin';
+      const owner = String(wpt.createdBy || '').toLowerCase();
+      const isOwner = !owner || owner === state.currentUser.username.toLowerCase();
+      if (!isAdmin && !isOwner) return alert('Waypoint kiriman Admin tidak dapat dihapus oleh user.');
+
       state.waypoints = state.waypoints.filter(w => w.id !== wptId);
+      state.deletedWaypointIds[wptId] = Date.now();
       if (state.activeWaypointId === wptId) {
         state.activeWaypointId = null;
         targetArrowContinuousDeg = null;
@@ -1858,6 +1964,7 @@
       renderWaypointsList();
       renderWaypointsOnMaps();
       updateWaypointNavigationTelemetry();
+      if (state.firebaseUrl) await pushWaypointsToCloud();
     }
 
     function calculateBearingDeg(lat1, lon1, lat2, lon2) {
@@ -1927,23 +2034,68 @@
 
     function renderWaypointsList() {
       const el = document.getElementById('waypointListContainer');
-      if (!el) return;
-      if (state.waypoints.length === 0) {
+      if (!el || !state.currentUser) return;
+      const visibleWaypoints = state.waypoints.filter(canCurrentUserSeeWaypoint);
+      if (visibleWaypoints.length === 0) {
         el.innerHTML = `<div style="font-size:11px; color:var(--muted);">Belum ada waypoint tersimpan.</div>`;
         return;
       }
-      el.innerHTML = state.waypoints.map(w => {
+      const isAdmin = state.currentUser.role === 'admin';
+      const me = state.currentUser.username.toLowerCase();
+      const regularUsers = state.users.filter(u => u && u.role !== 'admin');
+
+      el.innerHTML = visibleWaypoints.map(w => {
         const isActive = w.id === state.activeWaypointId;
         const safeId = encodeURIComponent(w.id);
+        const owner = String(w.createdBy || '').toLowerCase();
+        const isMine = !owner || owner === me;
+        const isFromUser = w.createdByRole && w.createdByRole !== 'admin';
+
+        let badgeHtml = '';
+        let actionHtml = '';
+
+        if (isAdmin) {
+          if (isFromUser && w.createdBy) {
+            badgeHtml += `<span class="badge badge-online" style="margin-left:4px;">Kiriman User: ${escapeHtml(w.createdByName || w.createdBy)}</span>`;
+          }
+          if (w.targetUser) {
+            badgeHtml += `<span class="badge badge-admin" style="margin-left:4px;">Terkirim ke: ${escapeHtml(w.targetUserName || w.targetUser)}</span>`;
+          }
+          const userOptions = regularUsers.map(u => {
+            const selected = String(w.targetUser || '').toLowerCase() === u.username.toLowerCase() ? 'selected' : '';
+            return `<option value="${escapeHtml(u.username)}" ${selected}>${escapeHtml(u.nama)} (${escapeHtml(u.noAnggota)})</option>`;
+          }).join('');
+          actionHtml = `
+            <select id="wptTargetSel_${escapeHtml(w.id)}" class="btn-sm" style="max-width:155px;">
+              <option value="">-- Pilih User Tujuan --</option>
+              <option value="ALL" ${w.targetUser === 'ALL' ? 'selected' : ''}>Semua User Anggota</option>
+              ${userOptions}
+            </select>
+            <button class="btn-sm btn-primary" onclick="sendAdminWaypointToUser(decodeURIComponent('${safeId}'))">📨 Kirim</button>
+          `;
+        } else {
+          if (!isMine) {
+            badgeHtml += `<span class="badge badge-admin" style="margin-left:4px;">Dari Admin (${escapeHtml(w.createdByName || w.createdBy || 'Posko')})</span>`;
+          } else if (w.sentToAdmin) {
+            badgeHtml += `<span class="badge badge-online" style="margin-left:4px;">Terkirim ke Admin</span>`;
+          }
+          if (isMine) {
+            actionHtml = `<button class="btn-sm btn-info" onclick="sendUserWaypointToAdmin(decodeURIComponent('${safeId}'))">📨 Kirim ke Admin</button>`;
+          }
+        }
+
+        const canDelete = isAdmin || isMine;
         return `
-          <div class="coord-box" style="${isActive ? 'border-color:var(--amber);' : ''}">
-            <div>
-              <strong style="color:${isActive ? 'var(--amber)' : 'var(--accent)'};">📌 ${escapeHtml(w.name)}</strong>
+          <div class="coord-box" style="flex-wrap:wrap; ${isActive ? 'border-color:var(--amber);' : (!isMine ? 'border-color:var(--amber);' : '')}">
+            <div style="flex:1 1 190px;">
+              <strong style="color:${isActive ? 'var(--amber)' : (!isMine ? 'var(--amber)' : 'var(--accent)')};">📌 ${escapeHtml(w.name)}</strong>
+              ${badgeHtml}
               <div style="font-size:11px; color:var(--muted);">${escapeHtml(w.dmsLat)} | ${escapeHtml(w.dmsLon)}</div>
             </div>
-            <div style="display:flex; gap:4px; flex-wrap:wrap;">
+            <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;">
+              ${actionHtml}
               <button class="btn-sm ${isActive ? 'btn-amber' : 'btn-primary'}" onclick="startWaypointNavigation(decodeURIComponent('${safeId}'))">🧭 Navigasi</button>
-              <button class="btn-sm btn-danger" onclick="deleteWaypoint(decodeURIComponent('${safeId}'))">✕</button>
+              ${canDelete ? `<button class="btn-sm btn-danger" onclick="deleteWaypoint(decodeURIComponent('${safeId}'))">✕</button>` : ''}
             </div>
           </div>
         `;
@@ -1951,15 +2103,17 @@
     }
 
     function renderWaypointsOnMaps() {
+      const visibleWaypoints = state.waypoints.filter(canCurrentUserSeeWaypoint);
       [ { mapObj: adminMap, layer: adminWaypointLayer }, { mapObj: userMap, layer: userWaypointLayer } ].forEach(({ mapObj, layer }) => {
         if (!mapObj || !layer) return;
         layer.clearLayers();
-        state.waypoints.forEach(w => {
+        visibleWaypoints.forEach(w => {
           const isActive = w.id === state.activeWaypointId;
+          const isFromAdmin = w.createdByRole === 'admin';
           const marker = L.circleMarker([w.lat, w.lon], {
             radius: isActive ? 9 : 7,
             color: '#ffffff',
-            fillColor: isActive ? '#f59e0b' : '#38bdf8',
+            fillColor: isActive ? '#f59e0b' : (isFromAdmin ? '#f59e0b' : '#38bdf8'),
             fillOpacity: 0.95,
             weight: 2
           }).addTo(layer);
@@ -3573,12 +3727,18 @@
         if (String(p.createdBy || '').toLowerCase() === key) state.deletedPolygonIds[p.id] = Date.now();
       });
       state.polygons = state.polygons.filter(p => String(p.createdBy || '').toLowerCase() !== key);
+      state.waypoints.forEach(w => {
+        if (String(w.createdBy || '').toLowerCase() === key) state.deletedWaypointIds[w.id] = Date.now();
+      });
+      state.waypoints = state.waypoints.filter(w => String(w.createdBy || '').toLowerCase() !== key);
 
       saveLocal();
       renderMembersTable();
       renderAdminBeacons();
       renderAdminHealthMonitor();
       renderPolygonsUi();
+      renderWaypointsList();
+      renderWaypointsOnMaps();
 
       if (state.firebaseUrl && navigator.onLine !== false) {
         try {
@@ -3587,6 +3747,7 @@
         } catch (e) {}
         await pushAllUsersToCloud();
         await pushPolygonsToCloud();
+        await pushWaypointsToCloud();
       }
     }
 
@@ -3642,6 +3803,7 @@
       localStorage.setItem('bakoppak_firebase_url', url);
       await pushAllUsersToCloud();
       await pushPolygonsToCloud();
+      await pushWaypointsToCloud();
       await pullFromCloud(true);
       clearInterval(syncTimer);
       syncTimer = setInterval(() => pullFromCloud(false), 8000);
@@ -3676,11 +3838,12 @@
         const reqs = [
           fetch(`${cleanUrl}/users.json`),
           fetch(`${cleanUrl}/beacons.json`),
-          fetch(`${cleanUrl}/shared_polygons.json`)
+          fetch(`${cleanUrl}/shared_polygons.json`),
+          fetch(`${cleanUrl}/shared_waypoints.json`)
         ];
         if (isAdmin) reqs.push(fetch(`${cleanUrl}/admin_polygons.json`));
 
-        const [uRes, bRes, spRes, pRes] = await Promise.all(reqs);
+        const [uRes, bRes, spRes, swRes, pRes] = await Promise.all(reqs);
         if (!uRes.ok || !bRes.ok) throw new Error('HTTP error');
 
         const usersData = await uRes.json();
@@ -3734,9 +3897,36 @@
           state.polygons = Array.from(mergedPolyMap.values());
         }
 
+        if (swRes && swRes.ok && !isSyncingWaypoints) {
+          const sharedWptData = await swRes.json();
+          if (Array.isArray(sharedWptData)) {
+            const incomingWpts = sharedWptData.filter(Boolean);
+            const mergedWptMap = new Map();
+            state.waypoints.forEach(w => {
+              if (w && w.id && !state.deletedWaypointIds[w.id]) mergedWptMap.set(w.id, w);
+            });
+            incomingWpts.forEach(w => {
+              if (!w || !w.id) return;
+              const wTs = w.updatedAt || w.createdAt || 0;
+              const deletedAt = state.deletedWaypointIds[w.id] || 0;
+              if (deletedAt && deletedAt >= wTs) return;
+              const prev = mergedWptMap.get(w.id);
+              const prevTs = prev ? (prev.updatedAt || prev.createdAt || 0) : 0;
+              if (!prev || wTs >= prevTs) {
+                mergedWptMap.set(w.id, w);
+              }
+            });
+            state.waypoints = Array.from(mergedWptMap.values());
+          }
+        }
+
         saveLocal();
         setCloudBadge(true);
-        if (state.currentUser) renderPolygonsUi();
+        if (state.currentUser) {
+          renderPolygonsUi();
+          renderWaypointsList();
+          renderWaypointsOnMaps();
+        }
         if (isAdmin) {
           renderAdminBeacons();
           renderMembersTable();
@@ -4077,251 +4267,225 @@
       if (!cached || !cached.current) {
         const badge = document.getElementById('wxSourceBadge');
         if (badge) {
-          badge.textContent = navigator.onLine === false ? 'OFFLINE • KOSONG' : 'MENUNGGU';
+          badge.textContent = navigator.onLine === false ? 'OFFLINE • KOSONG' : 'MEMUAT...';
           badge.className = 'badge badge-offline';
         }
         return;
       }
-      renderWeatherPayload(cached, offlineHint || navigator.onLine === false);
-    }
-
-    function computePressureTrend(hourly, currentIdx) {
-      const pArr = hourly?.surface_pressure || hourly?.pressure_msl;
-      if (!Array.isArray(pArr) || currentIdx < 0) return '-';
-      const nowP = pArr[currentIdx];
-      const prevP = pArr[Math.max(0, currentIdx - 3)];
-      if (nowP == null || prevP == null) return '-';
-      const diff = Number(nowP) - Number(prevP);
-      if (diff >= 1.2) return `↗ Naik (+${diff.toFixed(1)})`;
-      if (diff <= -1.2) return `↘ Turun (${diff.toFixed(1)})`;
-      return `→ Stabil (${diff >= 0 ? '+' : ''}${diff.toFixed(1)})`;
-    }
-
-    function buildWeatherAlerts(current, hourly) {
-      const alerts = [];
-      const wind = Number(current.wind_speed_10m || 0);
-      const gust = Number(current.wind_gusts_10m || 0);
-      const code = Number(current.weather_code || 0);
-      const visKm = current.visibility != null ? Number(current.visibility) / 1000 : null;
-
-      if (code === 95 || code === 96 || code === 99) alerts.push('⚡ Peringatan Badai Petir di area operasi — hindari punggungan terbuka & pohon tinggi.');
-      if (gust >= 50 || wind >= 38) alerts.push(`💨 Angin kencang / hembusan ${Math.round(Math.max(wind, gust))} km/j — waspadai dahan tumbang.`);
-      if (code === 65 || code === 82) alerts.push('🌧️ Hujan lebat — waspadai banjir bandang, jalur licin & longsor.');
-      if ((code === 45 || code === 48) || (visKm != null && visKm < 0.8)) alerts.push('🌫️ Kabut tebal / jarak pandang rendah — gunakan kompas & peluit/beacon.');
-
-      if (Array.isArray(hourly?.precipitation_probability)) {
-        const maxProb = Math.max(...hourly.precipitation_probability.slice(0, 12).map(v => Number(v || 0)));
-        if (maxProb >= 80 && alerts.length === 0) {
-          alerts.push(`☔ Peluang hujan tinggi (${maxProb}%) dalam 12 jam ke depan.`);
-        }
-      }
-      return alerts;
-    }
-
-    function renderWeatherPayload(data, isCached) {
-      const cur = data.current || {};
-      const hourly = data.hourly || {};
-      const daily = data.daily || {};
-      const meta = getWeatherMeta(cur.weather_code, cur.is_day !== 0);
-
-      const badge = document.getElementById('wxSourceBadge');
-      if (badge) {
-        badge.textContent = isCached ? 'CACHE OFFLINE' : 'LIVE API';
-        badge.className = isCached ? 'badge badge-admin' : 'badge badge-online';
-      }
-
-      const heroIcon = document.getElementById('wxHeroIcon');
-      if (heroIcon) heroIcon.innerHTML = renderCloudSvg(meta.kind, 'wx-cloud-svg');
-
-      const tempNow = cur.temperature_2m != null ? `${Number(cur.temperature_2m).toFixed(1)}°C` : '--°C';
-      const feelsNow = cur.apparent_temperature != null ? `${Number(cur.apparent_temperature).toFixed(1)}°C` : '--°C';
-      const dew = computeDewPointC(cur.temperature_2m, cur.relative_humidity_2m);
-      const dewStr = dew != null ? `${dew.toFixed(1)}°C` : '--°C';
-
-      document.getElementById('wxTempNow').textContent = tempNow;
-      document.getElementById('wxDescNow').textContent = meta.label;
-      const dms = decToDms(data.lat || 0, data.lon || 0);
-      const updStr = data.fetchedAt ? new Date(data.fetchedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-';
-      document.getElementById('wxLocMeta').textContent = `Lokasi: ${dms.latStr}, ${dms.lonStr} • Update ${updStr}`;
-      document.getElementById('wxFeelsMeta').textContent = `Terasa: ${feelsNow} • Embun: ${dewStr}`;
-
-      const pressureVal = cur.surface_pressure ?? cur.pressure_msl;
-      document.getElementById('wxPressureNow').textContent = pressureVal != null ? `${Math.round(pressureVal)} hPa` : '-- hPa';
-
-      let curIdx = -1;
-      if (Array.isArray(hourly.time) && cur.time) {
-        curIdx = hourly.time.findIndex(t => t === cur.time);
-        if (curIdx === -1) {
-          const nowPrefix = String(cur.time).slice(0, 13);
-          curIdx = hourly.time.findIndex(t => String(t).startsWith(nowPrefix));
-        }
-      }
-      document.getElementById('wxPressureTrend').textContent = computePressureTrend(hourly, curIdx);
-      document.getElementById('wxHumidityNow').textContent = cur.relative_humidity_2m != null ? `${Math.round(cur.relative_humidity_2m)} %` : '-- %';
-      document.getElementById('wxCloudCoverNow').textContent = cur.cloud_cover != null ? `${Math.round(cur.cloud_cover)} %` : '-- %';
-
-      const windSpd = cur.wind_speed_10m != null ? Math.round(cur.wind_speed_10m) : null;
-      const windGust = cur.wind_gusts_10m != null ? Math.round(cur.wind_gusts_10m) : null;
-      const windDir = degToCardinalShort(cur.wind_direction_10m);
-      document.getElementById('wxWindNow').textContent = windSpd != null
-        ? `${windSpd} km/j ${windDir}${windGust ? ` (g${windGust})` : ''}`
-        : '-- km/j';
-
-      document.getElementById('wxVisNow').textContent = cur.visibility != null ? `${(Number(cur.visibility) / 1000).toFixed(1)} km` : '-- km';
-
-      const uvVal = (curIdx >= 0 && Array.isArray(hourly.uv_index) && hourly.uv_index[curIdx] != null)
-        ? Number(hourly.uv_index[curIdx]).toFixed(1)
-        : (Array.isArray(daily.uv_index_max) && daily.uv_index_max[0] != null ? `${Number(daily.uv_index_max[0]).toFixed(1)} max` : '-');
-      document.getElementById('wxUvNow').textContent = uvVal;
-
-      const sr = Array.isArray(daily.sunrise) && daily.sunrise[0] ? String(daily.sunrise[0]).slice(11, 16) : '--:--';
-      const ss = Array.isArray(daily.sunset) && daily.sunset[0] ? String(daily.sunset[0]).slice(11, 16) : '--:--';
-      document.getElementById('wxSunTimes').textContent = `${sr} / ${ss}`;
-
-      const alertBanner = document.getElementById('wxAlertBanner');
-      const alerts = buildWeatherAlerts(cur, hourly);
-      if (alerts.length > 0) {
-        alertBanner.classList.remove('hidden');
-        alertBanner.innerHTML = alerts.map(a => `<div>${escapeHtml(a)}</div>`).join('');
-      } else {
-        alertBanner.classList.add('hidden');
-      }
-
-      const hourlyRow = document.getElementById('wxHourlyRow');
-      if (Array.isArray(hourly.time) && hourly.time.length > 0) {
-        const startIdx = curIdx >= 0 ? curIdx : 0;
-        const sliceEnd = Math.min(hourly.time.length, startIdx + 24);
-        const cards = [];
-        for (let i = startIdx; i < sliceEnd; i++) {
-          const tStr = String(hourly.time[i]).slice(11, 16);
-          const hCode = hourly.weather_code?.[i];
-          const hTemp = hourly.temperature_2m?.[i];
-          const hPress = hourly.surface_pressure?.[i] ?? hourly.pressure_msl?.[i];
-          const hPop = hourly.precipitation_probability?.[i];
-          const hRain = hourly.precipitation?.[i];
-          const hWind = hourly.wind_speed_10m?.[i];
-          const hMeta = getWeatherMeta(hCode, true);
-          cards.push(`
-            <div class="wx-hour-card">
-              <div style="font-weight:700; color:var(--accent);">${escapeHtml(tStr)}</div>
-              ${renderCloudSvg(hMeta.kind, 'wx-mini-svg')}
-              <div style="font-size:13px; font-weight:800;">${hTemp != null ? Number(hTemp).toFixed(0) + '°C' : '-'}</div>
-              <div style="color:var(--info);">${hPress != null ? Math.round(hPress) + ' hPa' : '-'}</div>
-              <div style="color:var(--muted);">💧${hPop != null ? Math.round(hPop) + '%' : '-'}${hRain ? ` (${Number(hRain).toFixed(1)}mm)` : ''}</div>
-              <div style="color:var(--muted);">💨${hWind != null ? Math.round(hWind) + 'km/j' : '-'}</div>
-            </div>
-          `);
-        }
-        hourlyRow.innerHTML = cards.join('');
-      }
-
-      const dailyList = document.getElementById('wxDailyList');
-      if (Array.isArray(daily.time) && daily.time.length > 0) {
-        const rows = daily.time.map((dateStr, i) => {
-          const dCode = daily.weather_code?.[i];
-          const dMeta = getWeatherMeta(dCode, true);
-          const tMax = daily.temperature_2m_max?.[i];
-          const tMin = daily.temperature_2m_min?.[i];
-          const pMean = daily.surface_pressure_mean?.[i] ?? daily.pressure_msl_mean?.[i];
-          const popMax = daily.precipitation_probability_max?.[i];
-          const rainSum = daily.precipitation_sum?.[i];
-          const windMax = daily.wind_speed_10m_max?.[i];
-          const windDir = degToCardinalShort(daily.wind_direction_10m_dominant?.[i]);
-          const dLabel = new Date(dateStr + 'T12:00:00').toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short' });
-          const dSr = daily.sunrise?.[i] ? String(daily.sunrise[i]).slice(11, 16) : '--:--';
-          const dSs = daily.sunset?.[i] ? String(daily.sunset[i]).slice(11, 16) : '--:--';
-
-          return `
-            <div class="wx-day-row">
-              <div><strong>${escapeHtml(dLabel)}</strong><div style="font-size:11px; color:var(--muted);">${escapeHtml(dMeta.label)}</div></div>
-              <div>${renderCloudSvg(dMeta.kind, 'wx-mini-svg')}</div>
-              <div><strong style="color:var(--amber);">${tMax != null ? Number(tMax).toFixed(0) + '°' : '-'}</strong> / <span style="color:var(--info);">${tMin != null ? Number(tMin).toFixed(0) + '°' : '-'}</span></div>
-              <div>💧 ${popMax != null ? Math.round(popMax) + '%' : '-'}<div style="font-size:11px; color:var(--muted);">${rainSum != null ? Number(rainSum).toFixed(1) + ' mm' : '0 mm'}</div></div>
-              <div>💨 ${windMax != null ? Math.round(windMax) + ' km/j' : '-'}<div style="font-size:11px; color:var(--muted);">Arah ${escapeHtml(windDir)}</div></div>
-              <div>🌅 ${escapeHtml(dSr)} - ${escapeHtml(dSs)}<div style="font-size:11px; color:var(--muted);">${pMean != null ? 'Tekanan ' + Math.round(pMean) + ' hPa' : ''}</div></div>
-            </div>
-          `;
-        });
-        dailyList.innerHTML = rows.join('');
-      }
+      renderWeatherData(cached, true, offlineHint);
     }
 
     async function refreshWeatherNow(showFeedback) {
       if (weatherFetchInFlight) return;
-      const target = getWeatherTargetCoords();
+      const coords = getWeatherTargetCoords();
+      const badge = document.getElementById('wxSourceBadge');
+
       if (navigator.onLine === false) {
         renderWeatherFromCacheOrState(true);
-        if (showFeedback) alert('Perangkat sedang offline. Menampilkan data cuaca tersimpan terakhir.');
+        if (showFeedback) alert('Perangkat sedang offline. Menampilkan data prakiraan cuaca terakhir yang tersimpan.');
         return;
       }
 
       weatherFetchInFlight = true;
+      if (badge) {
+        badge.textContent = 'MEMPERBARUI...';
+        badge.className = 'badge badge-admin';
+      }
+
       try {
         const params = new URLSearchParams({
-          latitude: String(target.lat.toFixed(5)),
-          longitude: String(target.lon.toFixed(5)),
-          timezone: 'auto',
-          forecast_days: '7',
+          latitude: String(coords.lat.toFixed(5)),
+          longitude: String(coords.lon.toFixed(5)),
           current: [
-            'temperature_2m', 'apparent_temperature', 'relative_humidity_2m',
-            'is_day', 'precipitation', 'weather_code', 'cloud_cover',
-            'pressure_msl', 'surface_pressure', 'wind_speed_10m',
-            'wind_direction_10m', 'wind_gusts_10m', 'visibility'
+            'temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 'is_day',
+            'precipitation', 'weather_code', 'cloud_cover', 'surface_pressure',
+            'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m'
           ].join(','),
           hourly: [
-            'temperature_2m', 'weather_code', 'precipitation_probability',
-            'precipitation', 'pressure_msl', 'surface_pressure',
-            'wind_speed_10m', 'uv_index'
+            'temperature_2m', 'relative_humidity_2m', 'precipitation_probability',
+            'precipitation', 'weather_code', 'surface_pressure', 'visibility',
+            'wind_speed_10m', 'wind_direction_10m', 'uv_index', 'is_day'
           ].join(','),
           daily: [
             'weather_code', 'temperature_2m_max', 'temperature_2m_min',
-            'sunrise', 'sunset', 'uv_index_max', 'precipitation_sum',
-            'precipitation_probability_max', 'wind_speed_10m_max',
-            'wind_direction_10m_dominant'
-          ].join(',')
+            'precipitation_sum', 'precipitation_probability_max',
+            'wind_speed_10m_max', 'uv_index_max', 'sunrise', 'sunset'
+          ].join(','),
+          timezone: 'auto',
+          forecast_days: '7'
         });
 
-        const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
-
-        const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
-        if (timeoutId) clearTimeout(timeoutId);
+        const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
         if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!data || !data.current) throw new Error('Data cuaca tidak lengkap');
 
-        const json = await res.json();
         const payload = {
-          lat: target.lat,
-          lon: target.lon,
-          current: json.current || {},
-          hourly: json.hourly || {},
-          daily: json.daily || {},
-          fetchedAt: Date.now()
+          fetchedAt: Date.now(),
+          coords,
+          current: data.current,
+          hourly: data.hourly || {},
+          daily: data.daily || {}
         };
         writeWeatherCache(payload);
-        lastWeatherCoords = { lat: target.lat, lon: target.lon };
+        lastWeatherCoords = { lat: coords.lat, lon: coords.lon };
         lastWeatherFetchMs = Date.now();
-        renderWeatherPayload(payload, false);
+        renderWeatherData(payload, false, false);
         if (showFeedback) alert('Prakiraan cuaca berhasil diperbarui.');
       } catch (e) {
         renderWeatherFromCacheOrState(true);
-        if (showFeedback) alert('Gagal mengambil cuaca terbaru. Menampilkan cache terakhir jika tersedia.');
+        if (showFeedback) alert('Gagal mengambil cuaca online. Menampilkan cache terakhir jika tersedia.');
       } finally {
         weatherFetchInFlight = false;
       }
     }
 
-    (function boot() {
-      updateOfflineStatusBanners();
-      if (state.currentUser && state.currentUser.username) {
-        const stillValid = state.users.some(u => u && u.username.toLowerCase() === state.currentUser.username.toLowerCase() && u.aktif !== false);
-        if (stillValid || state.users.length === 0) {
-          initAppAfterLogin();
-          return;
+    function renderWeatherData(payload, isCached, isOfflineHint) {
+      const c = payload.current || {};
+      const h = payload.hourly || {};
+      const d = payload.daily || {};
+      const isDay = c.is_day !== 0;
+      const meta = getWeatherMeta(c.weather_code, isDay);
+
+      const heroIcon = document.getElementById('wxHeroIcon');
+      if (heroIcon) heroIcon.innerHTML = renderCloudSvg(meta.kind, 'wx-cloud-svg');
+
+      const tempC = c.temperature_2m != null ? Number(c.temperature_2m) : null;
+      const feelsC = c.apparent_temperature != null ? Number(c.apparent_temperature) : null;
+      const rh = c.relative_humidity_2m != null ? Number(c.relative_humidity_2m) : null;
+      const dewC = computeDewPointC(tempC, rh);
+      const press = c.surface_pressure != null ? Number(c.surface_pressure) : null;
+      const cloudCover = c.cloud_cover != null ? Number(c.cloud_cover) : null;
+      const wind = c.wind_speed_10m != null ? Number(c.wind_speed_10m) : null;
+      const gust = c.wind_gusts_10m != null ? Number(c.wind_gusts_10m) : null;
+      const windDir = c.wind_direction_10m != null ? Number(c.wind_direction_10m) : null;
+
+      document.getElementById('wxTempNow').textContent = tempC != null ? `${tempC.toFixed(1)}°C` : '--°C';
+      document.getElementById('wxDescNow').textContent = meta.label;
+      const locCoords = payload.coords || { lat: 0, lon: 0 };
+      const dms = decToDms(locCoords.lat, locCoords.lon);
+      document.getElementById('wxLocMeta').textContent = `Lokasi (${escapeHtml(locCoords.label || 'GPS')}): ${dms.latStr}, ${dms.lonStr}`;
+      document.getElementById('wxFeelsMeta').textContent = `Terasa: ${feelsC != null ? feelsC.toFixed(1) + '°C' : '--°C'} • Embun: ${dewC != null ? dewC.toFixed(1) + '°C' : '--°C'}`;
+
+      document.getElementById('wxPressureNow').textContent = press != null ? `${Math.round(press)} hPa` : '-- hPa';
+      document.getElementById('wxHumidityNow').textContent = rh != null ? `${Math.round(rh)} %` : '-- %';
+      document.getElementById('wxCloudCoverNow').textContent = cloudCover != null ? `${Math.round(cloudCover)} %` : '-- %';
+      document.getElementById('wxWindNow').textContent = wind != null
+        ? `${Math.round(wind)} km/j ${degToCardinalShort(windDir)}${gust != null ? ` (G:${Math.round(gust)})` : ''}`
+        : '-- km/j';
+
+      // Tren tekanan (3 jam ke depan)
+      let trendText = 'Stabil';
+      if (press != null && Array.isArray(h.surface_pressure) && h.surface_pressure.length > 3) {
+        const delta = Number(h.surface_pressure[3]) - press;
+        if (delta <= -1.5) trendText = '📉 Turun (Waspada)';
+        else if (delta >= 1.5) trendText = '📈 Naik';
+        else trendText = '➡️ Stabil';
+      }
+      document.getElementById('wxPressureTrend').textContent = trendText;
+
+      // Jarak pandang & UV saat ini (dari indeks jam terdekat)
+      let nowIdx = 0;
+      if (Array.isArray(h.time) && c.time) {
+        const found = h.time.findIndex(t => t >= c.time);
+        if (found >= 0) nowIdx = found;
+      }
+      const visM = Array.isArray(h.visibility) ? Number(h.visibility[nowIdx]) : null;
+      const uvNow = Array.isArray(h.uv_index) ? Number(h.uv_index[nowIdx]) : null;
+      document.getElementById('wxVisNow').textContent = (visM != null && !isNaN(visM)) ? `${(visM / 1000).toFixed(1)} km` : '-- km';
+      document.getElementById('wxUvNow').textContent = (uvNow != null && !isNaN(uvNow)) ? `${uvNow.toFixed(1)}` : '-';
+
+      const sunriseRaw = Array.isArray(d.sunrise) ? d.sunrise[0] : '';
+      const sunsetRaw = Array.isArray(d.sunset) ? d.sunset[0] : '';
+      const fmtHm = (iso) => iso && iso.includes('T') ? iso.split('T')[1].slice(0, 5) : '--:--';
+      document.getElementById('wxSunTimes').textContent = `${fmtHm(sunriseRaw)} / ${fmtHm(sunsetRaw)}`;
+
+      // Peringatan cuaca ekstrem lapangan
+      const alertBanner = document.getElementById('wxAlertBanner');
+      const alerts = [];
+      if (meta.severity >= 3) alerts.push(`⛈️ ${meta.label} terdeteksi di area operasi.`);
+      if (gust != null && gust >= 45) alerts.push(`💨 Hembusan angin kencang (${Math.round(gust)} km/j).`);
+      if (visM != null && visM < 500) alerts.push(`🌫️ Jarak pandang sangat terbatas (${Math.round(visM)} m).`);
+      if (alerts.length > 0) {
+        alertBanner.innerHTML = `<strong>PERINGATAN CUACA LAPANGAN:</strong> ${alerts.join(' • ')}`;
+        alertBanner.classList.remove('hidden');
+      } else {
+        alertBanner.classList.add('hidden');
+      }
+
+      const badge = document.getElementById('wxSourceBadge');
+      const tStr = payload.fetchedAt ? new Date(payload.fetchedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '';
+      if (badge) {
+        if (isCached || isOfflineHint) {
+          badge.textContent = `CACHE TERAKHIR (${tStr || '-'})`;
+          badge.className = 'badge badge-admin';
+        } else {
+          badge.textContent = `LIVE (${tStr || '-'})`;
+          badge.className = 'badge badge-online';
         }
       }
-      if (state.firebaseUrl && navigator.onLine !== false) pullFromCloud(false);
-    })();
+
+      // Render prakiraan per jam (24 jam)
+      const hourlyRow = document.getElementById('wxHourlyRow');
+      if (hourlyRow && Array.isArray(h.time) && h.time.length > 0) {
+        const slice = [];
+        for (let i = nowIdx; i < Math.min(h.time.length, nowIdx + 24); i++) {
+          const hm = h.time[i].includes('T') ? h.time[i].split('T')[1].slice(0, 5) : h.time[i];
+          const hCode = Array.isArray(h.weather_code) ? h.weather_code[i] : 2;
+          const hDay = Array.isArray(h.is_day) ? h.is_day[i] !== 0 : true;
+          const hMeta = getWeatherMeta(hCode, hDay);
+          const hTemp = Array.isArray(h.temperature_2m) ? Number(h.temperature_2m[i]).toFixed(0) : '-';
+          const hPop = Array.isArray(h.precipitation_probability) && h.precipitation_probability[i] != null ? `${Math.round(h.precipitation_probability[i])}%` : '0%';
+          const hWind = Array.isArray(h.wind_speed_10m) && h.wind_speed_10m[i] != null ? `${Math.round(h.wind_speed_10m[i])} km/j` : '-';
+          slice.push(`
+            <div class="wx-hour-card">
+              <div style="font-weight:700; color:var(--accent);">${escapeHtml(hm)}</div>
+              ${renderCloudSvg(hMeta.kind, 'wx-mini-svg')}
+              <div style="font-size:15px; font-weight:800;">${escapeHtml(hTemp)}°C</div>
+              <div style="color:var(--muted); margin-top:2px;">💧 ${escapeHtml(hPop)}</div>
+              <div style="color:var(--info);">💨 ${escapeHtml(hWind)}</div>
+            </div>
+          `);
+        }
+        hourlyRow.innerHTML = slice.join('') || '<div style="font-size:12px; color:var(--muted);">Tidak ada data per jam.</div>';
+      }
+
+      // Render prakiraan per hari (7 hari)
+      const dailyList = document.getElementById('wxDailyList');
+      if (dailyList && Array.isArray(d.time) && d.time.length > 0) {
+        const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        dailyList.innerHTML = d.time.map((dateStr, i) => {
+          const dt = new Date(dateStr + 'T12:00:00');
+          const labelDay = i === 0 ? `Hari Ini (${dateStr.slice(5)})` : `${dayNames[dt.getDay()]} (${dateStr.slice(5)})`;
+          const dCode = Array.isArray(d.weather_code) ? d.weather_code[i] : 2;
+          const dMeta = getWeatherMeta(dCode, true);
+          const tMax = Array.isArray(d.temperature_2m_max) && d.temperature_2m_max[i] != null ? `${Math.round(d.temperature_2m_max[i])}°` : '-';
+          const tMin = Array.isArray(d.temperature_2m_min) && d.temperature_2m_min[i] != null ? `${Math.round(d.temperature_2m_min[i])}°` : '-';
+          const popMax = Array.isArray(d.precipitation_probability_max) && d.precipitation_probability_max[i] != null ? `${Math.round(d.precipitation_probability_max[i])}%` : '0%';
+          const rainSum = Array.isArray(d.precipitation_sum) && d.precipitation_sum[i] != null ? `${Number(d.precipitation_sum[i]).toFixed(1)} mm` : '0.0 mm';
+          const windMax = Array.isArray(d.wind_speed_10m_max) && d.wind_speed_10m_max[i] != null ? `${Math.round(d.wind_speed_10m_max[i])} km/j` : '-';
+          const uvMax = Array.isArray(d.uv_index_max) && d.uv_index_max[i] != null ? `UV ${Number(d.uv_index_max[i]).toFixed(1)}` : '';
+
+          return `
+            <div class="wx-day-row">
+              <div><strong>${escapeHtml(labelDay)}</strong><div style="font-size:11px; color:var(--muted);">${escapeHtml(dMeta.label)}</div></div>
+              <div>${renderCloudSvg(dMeta.kind, 'wx-mini-svg')}</div>
+              <div><strong style="color:var(--accent);">${escapeHtml(tMax)}</strong> / <span style="color:var(--muted);">${escapeHtml(tMin)}</span></div>
+              <div style="color:var(--info);">💧 ${escapeHtml(popMax)} (${escapeHtml(rainSum)})</div>
+              <div style="color:var(--muted);">💨 ${escapeHtml(windMax)}</div>
+              <div style="color:var(--amber); font-weight:700;">${escapeHtml(uvMax)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    /* ==================== AUTO START ==================== */
+    if (state.currentUser) {
+      initAppAfterLogin();
+    } else if (state.firebaseUrl) {
+      pullFromCloud(false);
+    }
   </script>
 </body>
 </html>
