@@ -195,6 +195,15 @@
       padding: 5px 10px; border-radius: 8px; font-size: 11px; display: flex; align-items: center; gap: 8px;
       max-width: calc(100% - 20px); flex-wrap: wrap;
     }
+    .offline-map-status {
+      position: absolute; bottom: 10px; right: 10px; z-index: 800;
+      background: rgba(15,20,16,0.92); border: 1px solid var(--accent); color: var(--accent);
+      padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 700;
+      max-width: calc(100% - 20px); pointer-events: none;
+    }
+    .offline-map-status.is-offline {
+      border-color: var(--amber); color: var(--amber);
+    }
     .poly-live-metrics {
       background: #0b100c; border: 1px solid var(--amber); border-radius: 8px;
       padding: 7px 10px; font-size: 11px; color: var(--amber); margin-bottom: 8px;
@@ -356,8 +365,10 @@
             </label>
             <button class="btn-sm" onclick="toggleKarvakGrid('admin')"># Karvak 1km</button>
             <button class="btn-sm" onclick="toggleTrails()">〰️ Garis Jejak</button>
+            <button class="btn-sm btn-primary" onclick="downloadMapAreaOffline('admin')">⬇️ Unduh Area</button>
           </div>
           <div id="adminGpxBanner" class="gpx-status-banner hidden"></div>
+          <div id="adminOfflineBanner" class="offline-map-status">🌐 Mode Online • Cache Peta Siap</div>
           <div id="adminMap"></div>
         </div>
       </div>
@@ -426,8 +437,10 @@
               </label>
               <button class="btn-sm" onclick="toggleKarvakGrid('user')"># Karvak</button>
               <button class="btn-sm" onclick="centerUserMap()">🎯 Posisi Saya</button>
+              <button class="btn-sm btn-primary" onclick="downloadMapAreaOffline('user')">⬇️ Unduh Area</button>
             </div>
             <div id="userGpxBanner" class="gpx-status-banner hidden"></div>
+            <div id="userOfflineBanner" class="offline-map-status">🌐 Mode Online • Cache Peta Siap</div>
             <div id="userMap" style="height:370px;"></div>
           </div>
 
@@ -976,7 +989,7 @@
       beaconIntervalMs: Number.isFinite(savedInterval) && savedInterval >= 5000 ? savedInterval : 30000,
       sosActive: false,
       showTrails: true,
-      lastGps: null,
+      lastGps: safeJsonParse(localStorage.getItem('bakoppak_last_gps'), null),
       lastHeadingDeg: 0,
       batteryLevel: null,
       gpxRecorder: savedGpxRec || {
@@ -1000,6 +1013,7 @@
     let adminImportedGpxLayer = null, userImportedGpxLayer = null;
     let adminKarvakLayer = null, userKarvakLayer = null;
     let adminBaseLayers = {}, userBaseLayers = {};
+    let adminCurrentBasemapKey = 'topo', userCurrentBasemapKey = 'topo';
     let beaconTimer = null, syncTimer = null, watchId = null, gpxClockTimer = null, smartwatchPollTimer = null;
     let sosHoldTimer = null, wakeLock = null, lastSosAlertKey = '';
     let isDrawingPolygon = false, polyDraftPoints = [];
@@ -1008,6 +1022,219 @@
     let needleContinuousDeg = null;
     let targetArrowContinuousDeg = null;
     let isSyncingPolygons = false;
+    let isDownloadingMapArea = false;
+
+    /* ==================== OFFLINE TILE CACHE (CACHE STORAGE + FALLBACK DATA TERAKHIR) ==================== */
+    const TILE_CACHE_NAME = 'bakoppak_navdar_tiles_v1';
+    const tileMemoryCache = new Map();
+    const tileInFlight = new Map();
+
+    function getTileCacheKey(url) {
+      return String(url || '').trim();
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function createFallbackTileDataUrl(label) {
+      const safeLabel = String(label || 'OFFLINE').slice(0, 24);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><rect width="256" height="256" fill="#121a14"/><path d="M0 64H256M0 128H256M0 192H256M64 0V256M128 0V256M192 0V256" stroke="#223026" stroke-width="1"/><circle cx="128" cy="128" r="38" fill="none" stroke="#2e3d32" stroke-width="2"/><text x="128" y="124" fill="#96a89b" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle">PETA OFFLINE</text><text x="128" y="144" fill="#4ade80" font-family="sans-serif" font-size="10" text-anchor="middle">${safeLabel}</text></svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    async function writeTileToCache(url, response) {
+      try {
+        if (typeof caches !== 'undefined') {
+          const cache = await caches.open(TILE_CACHE_NAME);
+          await cache.put(url, response.clone());
+        }
+      } catch (_) {}
+      try {
+        const blob = await response.blob();
+        const dataUrl = await blobToDataUrl(blob);
+        if (tileMemoryCache.size > 1500) {
+          const firstKey = tileMemoryCache.keys().next().value;
+          tileMemoryCache.delete(firstKey);
+        }
+        tileMemoryCache.set(url, dataUrl);
+      } catch (_) {}
+    }
+
+    async function readTileFromCache(url) {
+      if (tileMemoryCache.has(url)) return tileMemoryCache.get(url);
+      try {
+        if (typeof caches !== 'undefined') {
+          const cache = await caches.open(TILE_CACHE_NAME);
+          const match = await cache.match(url);
+          if (match) {
+            const blob = await match.blob();
+            const dataUrl = await blobToDataUrl(blob);
+            tileMemoryCache.set(url, dataUrl);
+            return dataUrl;
+          }
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    function updateOfflineStatusBanners() {
+      const online = navigator.onLine !== false;
+      const text = online ? '🌐 Mode Online • Cache Peta Siap' : '📴 Sinyal Hilang • Memakai Data Peta Terakhir';
+      ['adminOfflineBanner', 'userOfflineBanner'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = text;
+        el.classList.toggle('is-offline', !online);
+      });
+    }
+
+    function createOfflineCapableTileLayer(urlTemplate, options) {
+      const LayerClass = L.TileLayer.extend({
+        createTile: function(coords, done) {
+          const tile = document.createElement('img');
+          tile.alt = '';
+          tile.setAttribute('role', 'presentation');
+          const url = this.getTileUrl(coords);
+          const key = getTileCacheKey(url);
+
+          const finishWith = (src) => {
+            tile.onload = () => done(null, tile);
+            tile.onerror = () => {
+              tile.onload = null;
+              tile.onerror = null;
+              tile.src = createFallbackTileDataUrl(`${coords.z}/${coords.x}/${coords.y}`);
+              done(null, tile);
+            };
+            tile.src = src;
+          };
+
+          const fetchAndCache = async () => {
+            if (navigator.onLine === false) {
+              const cached = await readTileFromCache(key);
+              finishWith(cached || createFallbackTileDataUrl(`${coords.z}/${coords.x}/${coords.y}`));
+              return;
+            }
+            try {
+              if (!tileInFlight.has(key)) {
+                const p = fetch(key, { mode: 'cors', cache: 'force-cache' }).then(async (res) => {
+                  if (!res.ok) throw new Error('Tile HTTP ' + res.status);
+                  await writeTileToCache(key, res);
+                  return await readTileFromCache(key) || key;
+                }).finally(() => {
+                  tileInFlight.delete(key);
+                });
+                tileInFlight.set(key, p);
+              }
+              const resolvedSrc = await tileInFlight.get(key);
+              finishWith(resolvedSrc || key);
+            } catch (_) {
+              const cached = await readTileFromCache(key);
+              finishWith(cached || createFallbackTileDataUrl(`${coords.z}/${coords.x}/${coords.y}`));
+            }
+          };
+
+          fetchAndCache();
+          return tile;
+        }
+      });
+      return new LayerClass(urlTemplate, options);
+    }
+
+    function lonLatToTileXY(lon, lat, zoom) {
+      const n = Math.pow(2, zoom);
+      const x = Math.floor(((lon + 180) / 360) * n);
+      const latRad = lat * Math.PI / 180;
+      const y = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+      return { x: Math.max(0, Math.min(n - 1, x)), y: Math.max(0, Math.min(n - 1, y)) };
+    }
+
+    function buildTileUrlForLayer(layer, x, y, z) {
+      const subs = (layer.options && layer.options.subdomains) ? layer.options.subdomains : ['a', 'b', 'c'];
+      const s = subs[(Math.abs(x + y) % subs.length)];
+      return String(layer._url || '')
+        .replace('{s}', s)
+        .replace('{x}', x)
+        .replace('{y}', y)
+        .replace('{z}', z);
+    }
+
+    async function downloadMapAreaOffline(target) {
+      if (isDownloadingMapArea) return alert('Sedang mengunduh area peta, mohon tunggu...');
+      const mapObj = target === 'admin' ? adminMap : userMap;
+      if (!mapObj) return alert('Peta belum siap.');
+
+      const baseKey = target === 'admin' ? adminCurrentBasemapKey : userCurrentBasemapKey;
+      const layersMap = target === 'admin' ? adminBaseLayers : userBaseLayers;
+      const activeLayer = layersMap[baseKey];
+      if (!activeLayer || !activeLayer._url) return alert('Layer peta tidak mendukung unduhan offline.');
+
+      const bounds = mapObj.getBounds();
+      const currentZoom = mapObj.getZoom();
+      const minZoom = Math.max(10, currentZoom - 1);
+      const maxZoom = Math.min(16, currentZoom + 1);
+
+      const tileUrls = [];
+      for (let z = minZoom; z <= maxZoom; z++) {
+        const nw = lonLatToTileXY(bounds.getWest(), bounds.getNorth(), z);
+        const se = lonLatToTileXY(bounds.getEast(), bounds.getSouth(), z);
+        for (let x = nw.x; x <= se.x; x++) {
+          for (let y = nw.y; y <= se.y; y++) {
+            tileUrls.push(buildTileUrlForLayer(activeLayer, x, y, z));
+          }
+        }
+      }
+
+      if (tileUrls.length === 0) return alert('Tidak ada tile untuk diunduh.');
+      const cappedUrls = tileUrls.slice(0, 350);
+
+      isDownloadingMapArea = true;
+      const bannerId = target === 'admin' ? 'adminOfflineBanner' : 'userOfflineBanner';
+      const banner = document.getElementById(bannerId);
+      let okCount = 0;
+      let failCount = 0;
+
+      try {
+        const concurrency = 6;
+        let idx = 0;
+        const worker = async () => {
+          while (idx < cappedUrls.length) {
+            const url = cappedUrls[idx++];
+            try {
+              const res = await fetch(url, { mode: 'cors', cache: 'reload' });
+              if (!res.ok) throw new Error('HTTP');
+              await writeTileToCache(url, res);
+              okCount++;
+            } catch (_) {
+              failCount++;
+            }
+            if (banner) {
+              const pct = Math.round(((okCount + failCount) / cappedUrls.length) * 100);
+              banner.textContent = `⬇️ Mengunduh Area Offline: ${pct}% (${okCount}/${cappedUrls.length})`;
+            }
+          }
+        };
+        await Promise.all(Array.from({ length: concurrency }, worker));
+        updateOfflineStatusBanners();
+        alert(`Unduh area peta selesai!\nTersimpan: ${okCount} tile${failCount ? `, Gagal: ${failCount}` : ''}\nArea ini tetap tampil saat offline.`);
+      } finally {
+        isDownloadingMapArea = false;
+        updateOfflineStatusBanners();
+      }
+    }
+
+    window.addEventListener('online', () => {
+      updateOfflineStatusBanners();
+      if (state.currentUser && state.firebaseUrl) pullFromCloud(false);
+    });
+    window.addEventListener('offline', () => {
+      updateOfflineStatusBanners();
+    });
 
     function trimGpxPointsIfNeeded() {
       const pts = state.gpxRecorder.points;
@@ -1031,6 +1258,9 @@
         ['bakoppak_smartwatch', JSON.stringify(state.smartwatch)],
         ['bakoppak_beacon_interval', String(state.beaconIntervalMs)]
       ];
+      if (state.lastGps) {
+        entries.push(['bakoppak_last_gps', JSON.stringify(state.lastGps)]);
+      }
       for (const [k, v] of entries) {
         try {
           localStorage.setItem(k, v);
@@ -1054,7 +1284,7 @@
       errBox.classList.add('hidden');
 
       let cloudStatus = { ok: false };
-      if (state.firebaseUrl) {
+      if (state.firebaseUrl && navigator.onLine !== false) {
         cloudStatus = await pullFromCloud(false);
       }
 
@@ -1101,6 +1331,7 @@
 
       document.getElementById('loginScreen').classList.add('hidden');
       document.getElementById('appContainer').classList.remove('hidden');
+      updateOfflineStatusBanners();
 
       const u = state.currentUser;
       const roleLabel = u.role === 'admin' ? 'ADMINISTRATOR' : 'ANGGOTA';
@@ -1116,6 +1347,17 @@
       startGpsTracking();
       updateGpxRecorderUi();
       renderWaypointsList();
+
+      if (state.lastGps) {
+        const { lat, lon, alt = 0, acc = 0 } = state.lastGps;
+        const dms = decToDms(lat, lon);
+        const utm = latLonToUtm(lat, lon);
+        document.getElementById('gpsDecText').textContent = `${lat.toFixed(6)}, ${lon.toFixed(6)} (Cache)`;
+        document.getElementById('gpsDmsText').textContent = `${dms.latStr} | ${dms.lonStr}`;
+        document.getElementById('gpsUtmText').textContent = `${utm.zone} ${utm.easting}mE ${utm.northing}mN`;
+        document.getElementById('gpsAltText').textContent = `${alt} mdpl`;
+        document.getElementById('gpsAccText').textContent = `±${acc} m`;
+      }
 
       gpxClockTimer = setInterval(() => {
         if (state.gpxRecorder.recording && !state.gpxRecorder.paused) {
@@ -1200,9 +1442,9 @@
 
     function createBasemaps() {
       return {
-        topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: 'OpenTopoMap' }),
-        sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Esri' }),
-        osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: 'OSM' })
+        topo: createOfflineCapableTileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: 'OpenTopoMap' }),
+        sat: createOfflineCapableTileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Esri' }),
+        osm: createOfflineCapableTileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: 'OSM' })
       };
     }
 
@@ -1259,10 +1501,22 @@
       addWaypointObject(name.trim() || defaultName, lat, lon, true);
     }
 
+    function getInitialMapCenter() {
+      if (state.lastGps && Number.isFinite(state.lastGps.lat) && Number.isFinite(state.lastGps.lon)) {
+        return [state.lastGps.lat, state.lastGps.lon];
+      }
+      const myKey = state.currentUser?.username?.toLowerCase();
+      if (myKey && state.beacons[myKey] && Number.isFinite(state.beacons[myKey].lat)) {
+        return [state.beacons[myKey].lat, state.beacons[myKey].lon];
+      }
+      return [-7.1312, 110.3456];
+    }
+
     function initAdminMap() {
       if (adminMap) return;
       adminBaseLayers = createBasemaps();
-      adminMap = L.map('adminMap', { center: [-7.1312, 110.3456], zoom: 13, layers: [adminBaseLayers.topo] });
+      adminCurrentBasemapKey = 'topo';
+      adminMap = L.map('adminMap', { center: getInitialMapCenter(), zoom: 13, layers: [adminBaseLayers.topo] });
       adminLayerGroup = L.layerGroup().addTo(adminMap);
       adminWaypointLayer = L.layerGroup().addTo(adminMap);
       adminPolygonLayer = L.layerGroup().addTo(adminMap);
@@ -1282,7 +1536,8 @@
     function initUserMap() {
       if (userMap) return;
       userBaseLayers = createBasemaps();
-      userMap = L.map('userMap', { center: [-7.1312, 110.3456], zoom: 15, layers: [userBaseLayers.topo] });
+      userCurrentBasemapKey = 'topo';
+      userMap = L.map('userMap', { center: getInitialMapCenter(), zoom: 15, layers: [userBaseLayers.topo] });
       userLayerGroup = L.layerGroup().addTo(userMap);
       userWaypointLayer = L.layerGroup().addTo(userMap);
       userPolygonLayer = L.layerGroup().addTo(userMap);
@@ -1305,6 +1560,8 @@
       if (!mapObj || !layers[type]) return;
       Object.values(layers).forEach(l => mapObj.removeLayer(l));
       layers[type].addTo(mapObj);
+      if (target === 'admin') adminCurrentBasemapKey = type;
+      else userCurrentBasemapKey = type;
     }
 
     function toggleKarvakGrid(target) {
@@ -2158,7 +2415,7 @@
     }
 
     async function pushPolygonsToCloud() {
-      if (!state.firebaseUrl || !state.currentUser || isSyncingPolygons) return;
+      if (!state.firebaseUrl || !state.currentUser || isSyncingPolygons || navigator.onLine === false) return;
       isSyncingPolygons = true;
       try {
         const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
@@ -2233,7 +2490,7 @@
     });
 
     async function syncHealthOnlyToCloud() {
-      if (!state.firebaseUrl || !state.currentUser) return;
+      if (!state.firebaseUrl || !state.currentUser || navigator.onLine === false) return;
       const key = state.currentUser.username.toLowerCase();
       try {
         const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
@@ -2677,6 +2934,7 @@
         acc: Math.round(accuracy || 0),
         timestamp: Date.now()
       };
+      saveLocal();
 
       const dms = decToDms(latitude, longitude);
       const utm = latLonToUtm(latitude, longitude);
@@ -2750,7 +3008,7 @@
         renderAdminHealthMonitor();
       }
 
-      if (state.firebaseUrl) {
+      if (state.firebaseUrl && navigator.onLine !== false) {
         try {
           const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
           const res = await fetch(`${cleanUrl}/beacons/${encodeURIComponent(key)}.json`, {
@@ -2762,6 +3020,8 @@
         } catch (e) {
           setCloudBadge(false);
         }
+      } else {
+        setCloudBadge(false);
       }
     }
 
@@ -2989,23 +3249,26 @@
         L.polyline(gpxPts.map(p => [p.lat, p.lon]), { color: '#f97316', weight: 4, opacity: 0.9 }).addTo(userLayerGroup);
       }
 
-      if (!state.lastGps) return;
-      const { lat, lon, alt } = state.lastGps;
+      const gpsSource = state.lastGps || state.beacons[u.username.toLowerCase()];
+      if (!gpsSource) return;
+      const { lat, lon, alt = 0 } = gpsSource;
       const dms = decToDms(lat, lon);
+      const isCachedPos = !state.lastGps;
 
       L.circleMarker([lat, lon], {
-        radius: 9, fillColor: state.sosActive ? '#ef4444' : '#4ade80',
+        radius: 9, fillColor: state.sosActive ? '#ef4444' : (isCachedPos ? '#f59e0b' : '#4ade80'),
         color: '#fff', weight: 2, fillOpacity: 0.95
-      }).addTo(userLayerGroup).bindTooltip(`${escapeHtml(u.nama)} (Posisi Anda)`, { permanent: true, direction: 'top' });
+      }).addTo(userLayerGroup).bindTooltip(`${escapeHtml(u.nama)} (${isCachedPos ? 'Data Terakhir' : 'Posisi Anda'})`, { permanent: true, direction: 'top' });
 
       document.getElementById('userLiveCoordSummary').innerHTML = `
-        <div class="coord-box"><div><small style="color:var(--muted);">KOORDINAT SAYA (DMS DEFAULT)</small><div>${escapeHtml(dms.latStr)} | ${escapeHtml(dms.lonStr)} (${alt} mdpl)</div></div></div>
-        <div class="coord-box"><div><small style="color:var(--muted);">KOORDINAT SAYA (DESIMAL)</small><div>${lat.toFixed(6)}, ${lon.toFixed(6)}</div></div></div>
+        <div class="coord-box"><div><small style="color:var(--muted);">KOORDINAT SAYA (DMS DEFAULT${isCachedPos ? ' • TERAKHIR' : ''})</small><div>${escapeHtml(dms.latStr)} | ${escapeHtml(dms.lonStr)} (${alt} mdpl)</div></div></div>
+        <div class="coord-box"><div><small style="color:var(--muted);">KOORDINAT SAYA (DESIMAL)</small><div>${Number(lat).toFixed(6)}, ${Number(lon).toFixed(6)}</div></div></div>
       `;
     }
 
     function centerUserMap() {
-      if (userMap && state.lastGps) userMap.setView([state.lastGps.lat, state.lastGps.lon], 16);
+      const gpsSource = state.lastGps || state.beacons[state.currentUser?.username?.toLowerCase()];
+      if (userMap && gpsSource) userMap.setView([gpsSource.lat, gpsSource.lon], 16);
     }
 
     function startSosHold() {
@@ -3015,7 +3278,7 @@
         if (navigator.vibrate) navigator.vibrate([400, 150, 400]);
         renderUserOwnMap();
         await transmitBeacon(state.lastGps);
-        if (state.firebaseUrl) await pullFromCloud(false);
+        if (state.firebaseUrl && navigator.onLine !== false) await pullFromCloud(false);
         alert('🚨 SINYAL DARURAT SOS TERKIRIM KE ADMINISTRATOR POSKO!');
       }, 2000);
     }
@@ -3030,12 +3293,13 @@
     }
 
     function shareCoordViaWa() {
-      if (!state.lastGps) return alert('GPS belum terkunci.');
+      const gpsSource = state.lastGps || state.beacons[state.currentUser?.username?.toLowerCase()];
+      if (!gpsSource) return alert('GPS belum terkunci.');
       const u = state.currentUser;
-      const { lat, lon, alt } = state.lastGps;
+      const { lat, lon, alt = 0 } = gpsSource;
       const dms = decToDms(lat, lon);
       const utm = latLonToUtm(lat, lon);
-      const msg = `*BEACON DARURAT BAKOPPAK NAVDAR*\nNama: ${u.nama} (${u.noAnggota})\nDivisi: ${u.divisi} | Gol. Darah: ${u.golDarah}\nStatus: ${state.sosActive ? 'SOS DARURAT' : 'Laporan Posisi'}\nDMS: ${dms.latStr}, ${dms.lonStr}\nDesimal: ${lat.toFixed(6)}, ${lon.toFixed(6)}\nUTM: ${utm.zone} ${utm.easting}mE ${utm.northing}mN\nElevasi: ${alt} mdpl\nPeta: https://maps.google.com/?q=${lat},${lon}`;
+      const msg = `*BEACON DARURAT BAKOPPAK NAVDAR*\nNama: ${u.nama} (${u.noAnggota})\nDivisi: ${u.divisi} | Gol. Darah: ${u.golDarah}\nStatus: ${state.sosActive ? 'SOS DARURAT' : 'Laporan Posisi'}\nDMS: ${dms.latStr}, ${dms.lonStr}\nDesimal: ${Number(lat).toFixed(6)}, ${Number(lon).toFixed(6)}\nUTM: ${utm.zone} ${utm.easting}mE ${utm.northing}mN\nElevasi: ${alt} mdpl\nPeta: https://maps.google.com/?q=${lat},${lon}`;
       window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
     }
 
@@ -3160,7 +3424,7 @@
       renderAdminHealthMonitor();
       renderPolygonsUi();
 
-      if (state.firebaseUrl) {
+      if (state.firebaseUrl && navigator.onLine !== false) {
         try {
           const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
           await fetch(`${cleanUrl}/beacons/${encodeURIComponent(key)}.json`, { method: 'DELETE' });
@@ -3228,7 +3492,7 @@
     }
 
     async function pushAllUsersToCloud() {
-      if (!state.firebaseUrl) return;
+      if (!state.firebaseUrl || navigator.onLine === false) return;
       try {
         const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
         const res = await fetch(`${cleanUrl}/users.json`, {
@@ -3246,7 +3510,10 @@
     }
 
     async function pullFromCloud(showAlert) {
-      if (!state.firebaseUrl) return { ok: false };
+      if (!state.firebaseUrl || navigator.onLine === false) {
+        setCloudBadge(false);
+        return { ok: false };
+      }
       try {
         const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
         const isAdmin = state.currentUser && state.currentUser.role === 'admin';
@@ -3539,6 +3806,7 @@
       }
     }
 
+    updateOfflineStatusBanners();
     if (state.currentUser) {
       initAppAfterLogin();
     }
