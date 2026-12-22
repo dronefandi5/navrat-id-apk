@@ -36,14 +36,19 @@
       --danger: #ff1e1e;
       --info: #ff5555;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, system-ui, sans-serif; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+    }
     html, body { max-width: 100%; overflow-x: clip; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
-    .card, .coord-box, .stat-tile, .topbar-left, .topbar-actions, .grid-3 > * { min-width: 0; }
+    .card, .coord-box, .stat-tile, .topbar-left, .topbar-actions, .grid-3 > *, .grid-2 > * { min-width: 0; }
     .coord-box > div, .card p, .card h3 { overflow-wrap: anywhere; word-break: break-word; }
     button, input, select, textarea {
       background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 9px 12px; font-size: 13px; outline: none;
+      border-radius: 8px; padding: 9px 12px; font-size: 13px; outline: none; max-width: 100%;
     }
     input:focus, select:focus, textarea:focus { border-color: var(--accent); }
     button { cursor: pointer; font-weight: 600; transition: 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -57,7 +62,26 @@
     .btn-sm { padding: 5px 9px; font-size: 12px; }
     .hidden { display: none !important; }
 
-    /* LOGIN SCREEN */
+    .coord-grid-4 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(66px, 0.9fr);
+      gap: 5px;
+      width: 100%;
+    }
+    .coord-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+      width: 100%;
+    }
+    .coord-grid-4 input, .coord-grid-4 select,
+    .coord-grid-3 input, .coord-grid-3 select {
+      width: 100%;
+      min-width: 0;
+      padding: 8px 6px;
+      font-size: 12px;
+    }
+
     #loginScreen {
       min-height: 100vh; display: flex; align-items: center; justify-content: center;
       padding: 20px; background: radial-gradient(circle at top, #1b2b1e 0%, #0b0f0c 80%);
@@ -81,7 +105,6 @@
       padding: 10px; border-radius: 8px; font-size: 12px; margin-bottom: 12px;
     }
 
-    /* TOPBAR */
     .topbar {
       background: var(--panel); border-bottom: 1px solid var(--border);
       padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center;
@@ -95,7 +118,6 @@
     }
     .topbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
-    /* NAV TABS */
     .nav-tabs {
       display: flex; gap: 6px; padding: 8px 14px; background: #121814;
       border-bottom: 1px solid var(--border); overflow-x: auto;
@@ -106,7 +128,6 @@
     }
     .tab-btn.active { background: var(--panel-2); border-color: var(--accent); color: var(--accent); }
 
-    /* MAIN LAYOUT */
     .section { padding: 14px; flex: 1; }
     .grid-2 { display: grid; grid-template-columns: 1fr; gap: 14px; }
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
@@ -115,7 +136,6 @@
     }
     .card h3 { font-size: 14px; color: var(--accent); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
 
-    /* ADMIN WIDE COMMAND CENTER (LAPTOP + MOBILE) */
     .admin-command-layout {
       display: grid; grid-template-columns: 1fr; gap: 12px; height: calc(100vh - 115px); min-height: 550px;
     }
@@ -141,6 +161,24 @@
       0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); }
       50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); }
     }
+    .sos-map-alert {
+      position: absolute; top: 10px; left: 10px; z-index: 850;
+      background: rgba(153, 27, 27, 0.96); border: 2px solid #fca5a5; color: #fff;
+      padding: 8px 12px; border-radius: 9px; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; gap: 8px; max-width: calc(100% - 300px);
+      animation: pulseSos 1.2s infinite; cursor: pointer;
+    }
+    .sos-marker-wrap {
+      width: 28px; height: 28px; border-radius: 50%; background: #ef4444;
+      border: 3px solid #ffffff; color: #fff; font-size: 11px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 0 0 0 rgba(239,68,68,0.85); animation: sosBeaconPing 1.1s infinite;
+    }
+    @keyframes sosBeaconPing {
+      0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.9); transform: scale(1); }
+      70% { box-shadow: 0 0 0 16px rgba(239,68,68,0); transform: scale(1.12); }
+      100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); transform: scale(1); }
+    }
     .map-wrapper {
       position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
       min-height: 430px; height: 100%;
@@ -157,8 +195,11 @@
       padding: 5px 10px; border-radius: 8px; font-size: 11px; display: flex; align-items: center; gap: 8px;
       max-width: calc(100% - 20px); flex-wrap: wrap;
     }
+    .poly-live-metrics {
+      background: #0b100c; border: 1px solid var(--amber); border-radius: 8px;
+      padding: 7px 10px; font-size: 11px; color: var(--amber); margin-bottom: 8px;
+    }
 
-    /* STAT & COORD BOXES */
     .coord-box {
       background: #0b100c; border: 1px solid var(--border); border-radius: 8px;
       padding: 9px 11px; font-family: 'Consolas', monospace; font-size: 12px;
@@ -178,22 +219,18 @@
     .badge-rec { background: rgba(249,115,22,0.22); color: #fdba74; border: 1px solid var(--orange); }
     .badge-admin { background: rgba(245,158,11,0.2); color: var(--amber); border: 1px solid var(--amber); }
 
-    /* TABLE */
     .table-wrap { overflow-x: auto; margin-top: 10px; }
     table { width: 100%; border-collapse: collapse; font-size: 12px; }
     th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     th { background: var(--panel-2); color: var(--accent); }
 
-    /* COMPASS DENGAN ANGKA LINGKARAN & TARGET BEARING */
     .compass-ring {
       width: 224px; height: 224px; border-radius: 50%; border: 3px solid var(--accent);
       margin: 10px auto; position: relative; display: flex; align-items: center; justify-content: center;
       background: radial-gradient(circle, #18241b 0%, #0b0f0c 100%);
       box-shadow: inset 0 0 18px rgba(0,0,0,0.75);
     }
-    .compass-dial {
-      position: absolute; inset: 0; border-radius: 50%; transition: transform 0.15s ease-out;
-    }
+    .compass-dial { position: absolute; inset: 0; border-radius: 50%; }
     .compass-tick {
       position: absolute; left: 50%; top: 3px; transform-origin: 50% 106px;
       margin-left: -16px; width: 32px; text-align: center;
@@ -204,11 +241,11 @@
     .compass-tick.north { color: #ef4444; font-size: 12px; }
     .compass-needle {
       width: 4px; height: 136px; background: linear-gradient(to bottom, #ef4444 50%, #e2e8f0 50%);
-      border-radius: 4px; transition: transform 0.15s ease-out; position: relative; z-index: 2;
+      border-radius: 4px; position: relative; z-index: 2; will-change: transform;
     }
     .compass-target-arrow {
       position: absolute; left: 50%; top: 20px; width: 14px; height: 92px;
-      margin-left: -7px; transform-origin: 50% 92px; z-index: 3; pointer-events: none;
+      margin-left: -7px; transform-origin: 50% 92px; z-index: 3; pointer-events: none; will-change: transform;
     }
     .compass-target-arrow::before {
       content: '▲'; display: block; text-align: center; color: var(--amber);
@@ -224,7 +261,7 @@
 </head>
 <body>
 
-  <!-- 1. HALAMAN LOGIN TERTUTUP (TANPA DAFTAR MANDIRI) -->
+  <!-- 1. HALAMAN LOGIN TERTUTUP -->
   <div id="loginScreen">
     <div class="login-card">
       <span class="brand-badge">SAR &amp; NAVIGASI DARAT</span>
@@ -269,7 +306,7 @@
 
     <nav class="nav-tabs" id="navTabs"></nav>
 
-    <!-- TAB ADMIN 1: PETA LUAS LIVE BEACON & GPX (POSKO COMMAND CENTER) -->
+    <!-- TAB ADMIN 1: PETA LUAS LIVE BEACON & GPX -->
     <section id="tabAdminMap" class="section hidden">
       <div class="admin-command-layout">
         <div class="sidebar-roster">
@@ -301,6 +338,7 @@
         </div>
 
         <div class="map-wrapper">
+          <div id="adminSosAlertBanner" class="sos-map-alert hidden" onclick="focusFirstActiveSos()"></div>
           <div class="map-overlay-bar">
             <select id="adminBasemapSelect" class="btn-sm" onchange="switchBasemap('admin', this.value)">
               <option value="topo">Topografi (Kontur)</option>
@@ -324,15 +362,15 @@
         </div>
       </div>
 
-      <!-- PANEL KELOLA POLYGON KHUSUS ADMIN (SINKRON CLOUD ADMIN ONLY) -->
       <div class="card" style="margin-top:14px;">
         <h3>
-          <span>⬟ Manajemen Polygon Operasi SAR (Sinkron Admin Only)</span>
-          <span class="badge badge-admin">KHUSUS ADMIN</span>
+          <span>⬟ Manajemen Polygon Operasi SAR (Kirim ke User Terpilih &amp; Terima dari User)</span>
+          <span class="badge badge-admin">POSKO ADMIN</span>
         </h3>
         <p style="font-size:11px; color:var(--muted); margin-bottom:10px;">
-          Klik tahan di peta untuk menambah Waypoint (DMS), atau klik <strong>Gambar Polygon</strong> untuk menandai area pencarian di peta. Semua polygon tersinkron ke Cloud khusus Administrator (anggota biasa tidak dapat melihat).
+          Klik tahan di peta untuk menambah Waypoint (DMS), atau klik <strong>Gambar Polygon</strong> untuk menandai area pencarian di peta. Admin dapat mengirim polygon ke <strong>User yang dipilih</strong> dan menerima kiriman polygon dari User.
         </p>
+        <div id="adminPolyLiveMetrics" class="poly-live-metrics hidden"></div>
         <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
           <input type="text" id="polygonNameInput" placeholder="Nama Area Polygon (cth: Sektor A - Lembah)" style="flex:1; min-width:180px;" />
           <button id="btnStartPolyDraw" class="btn-sm btn-amber" onclick="togglePolygonDrawMode()">⬟ Mulai Gambar di Peta</button>
@@ -362,13 +400,13 @@
       </div>
     </section>
 
-    <!-- TAB USER BIASA: PETA SAYA, REKAM JEJAK GPX & IMPOR GPX -->
+    <!-- TAB USER BIASA -->
     <section id="tabUserMap" class="section hidden">
       <div class="grid-2">
         <div class="card">
           <h3>📍 Peta Posisi Saya &amp; Jalur GPX <span class="badge badge-online">Terkirim ke Posko</span></h3>
           <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">
-            Anda hanya melihat posisi Anda sendiri &amp; file GPX yang Anda muat. Klik tahan pada peta untuk menyimpan Waypoint (DMS). Rekaman jejak otomatis tergambar di peta Posko Admin.
+            Anda hanya melihat posisi Anda sendiri, file GPX Anda, serta Polygon Anda / kiriman Admin. Klik tahan pada peta untuk menyimpan Waypoint (DMS).
           </p>
           <div class="map-wrapper" style="height:370px;">
             <div class="map-overlay-bar">
@@ -381,11 +419,48 @@
                 📂 Impor GPX
                 <input type="file" accept=".gpx,application/gpx+xml" onchange="handleGpxImport(event, 'user')" style="display:none;" />
               </label>
+              <button id="userPolyDrawBtn" class="btn-sm btn-amber" onclick="togglePolygonDrawMode()">⬟ Gambar Polygon</button>
+              <label class="btn-sm btn-info" style="cursor:pointer; border-radius:8px;">
+                📥 Impor Polygon
+                <input type="file" accept=".geojson,.json,.kml,.kmz,.gpx,.wkt,.txt,.csv" onchange="handlePolygonImport(event)" style="display:none;" />
+              </label>
               <button class="btn-sm" onclick="toggleKarvakGrid('user')"># Karvak</button>
               <button class="btn-sm" onclick="centerUserMap()">🎯 Posisi Saya</button>
             </div>
             <div id="userGpxBanner" class="gpx-status-banner hidden"></div>
             <div id="userMap" style="height:370px;"></div>
+          </div>
+
+          <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+              <strong style="font-size:13px; color:var(--amber);">⬟ Polygon Area Operasi (Kirim ke Admin / Terima dari Admin)</strong>
+              <span class="badge badge-online">USER &harr; ADMIN</span>
+            </div>
+            <p style="font-size:11px; color:var(--muted); margin-bottom:8px;">
+              Buat atau impor polygon area lapangan lalu kirimkan langsung ke <strong>Administrator Posko</strong>. Anda juga melihat polygon yang ditugaskan Admin kepada Anda.
+            </p>
+            <div id="userPolyLiveMetrics" class="poly-live-metrics hidden"></div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+              <input type="text" id="userPolygonNameInput" placeholder="Nama Polygon (cth: Titik Jejak / Sektor)" style="flex:1; min-width:160px;" />
+              <button id="btnUserStartPolyDraw" class="btn-sm btn-amber" onclick="togglePolygonDrawMode()">⬟ Gambar di Peta</button>
+              <button id="btnUserFinishPolyDraw" class="btn-sm btn-primary hidden" onclick="finishPolygonDrawing()">✅ Simpan Polygon</button>
+              <button id="btnUserCancelPolyDraw" class="btn-sm btn-danger hidden" onclick="cancelPolygonDrawing()">✕ Batal</button>
+              <select id="userPolygonExportFormat" class="btn-sm">
+                <option value="geojson">Ekspor GeoJSON</option>
+                <option value="kml">Ekspor KML</option>
+                <option value="gpx">Ekspor GPX</option>
+                <option value="wkt">Ekspor WKT (DMS)</option>
+              </select>
+              <button class="btn-sm" onclick="exportAllPolygons()">📤 Unduh</button>
+            </div>
+
+            <details style="margin-bottom:8px; background:#0b100c; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
+              <summary style="cursor:pointer; font-size:12px; color:var(--amber); font-weight:600;">➕ Tambah Polygon dari Teks Koordinat DMS / WKT / GeoJSON</summary>
+              <textarea id="userPolygonRawTextInput" rows="3" style="width:100%; margin:6px 0;" placeholder="07° 07' 52.32&quot; LS, 110° 20' 44.16&quot; BT&#10;07° 08' 10.00&quot; LS, 110° 21' 05.00&quot; BT&#10;07° 08' 25.00&quot; LS, 110° 20' 30.00&quot; BT"></textarea>
+              <button class="btn-sm btn-primary" onclick="importPolygonFromText()">Simpan Polygon dari Teks</button>
+            </details>
+
+            <div id="userPolygonList" style="display:flex; flex-direction:column; gap:6px;"></div>
           </div>
         </div>
 
@@ -440,7 +515,7 @@
       </div>
     </section>
 
-    <!-- TAB NAVIGASI, GPX STUDIO, WAYPOINT (DEFAULT DMS) & KONVERTER -->
+    <!-- TAB NAVIGASI, GPX, WAYPOINT & KONVERTER -->
     <section id="tabNavDms" class="section hidden">
       <div class="grid-2">
         <div class="card">
@@ -480,7 +555,6 @@
             <div id="gpxToolSummary" class="coord-box" style="margin-top:8px;">Belum ada file GPX diimpor.</div>
           </div>
 
-          <!-- FITUR WAYPOINT (DEFAULT DMS & KLIK TAHAN PETA + NAVIGASI) -->
           <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
               <strong style="font-size:12px; color:var(--accent);">📌 Waypoint Navigasi (Default DMS / Klik Tahan Peta)</strong>
@@ -493,7 +567,7 @@
               <input type="text" id="wptNameInput" placeholder="Nama Waypoint (cth: Pos 2 / Titik Korban)" />
             </div>
             <div style="font-size:11px; color:var(--muted);">Latitude (Lintang - DMS):</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr 1.2fr 0.9fr; gap:5px; margin:3px 0 6px;">
+            <div class="coord-grid-4" style="margin:3px 0 6px;">
               <input type="number" id="wptLatD" placeholder="Deg (°)" />
               <input type="number" id="wptLatM" placeholder="Min (')" />
               <input type="number" step="any" id="wptLatS" placeholder='Sec (")' />
@@ -503,7 +577,7 @@
               </select>
             </div>
             <div style="font-size:11px; color:var(--muted);">Longitude (Bujur - DMS):</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr 1.2fr 0.9fr; gap:5px; margin:3px 0 8px;">
+            <div class="coord-grid-4" style="margin:3px 0 8px;">
               <input type="number" id="wptLonD" placeholder="Deg (°)" />
               <input type="number" id="wptLonM" placeholder="Min (')" />
               <input type="number" step="any" id="wptLonS" placeholder='Sec (")' />
@@ -526,7 +600,7 @@
           <div style="margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--border);">
             <strong style="font-size:12px; color:var(--amber);">1. Ubah DMS (Default) &rarr; Latitude / Longitude &amp; UTM</strong>
             <div style="margin-top:6px; font-size:11px; color:var(--muted);">Latitude (Lintang):</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr 1.2fr 0.9fr; gap:5px; margin-top:3px;">
+            <div class="coord-grid-4" style="margin-top:3px;">
               <input type="number" id="dmsLatD" placeholder="Deg (°)" oninput="convertFromDms()" />
               <input type="number" id="dmsLatM" placeholder="Min (')" oninput="convertFromDms()" />
               <input type="number" step="any" id="dmsLatS" placeholder='Sec (")' oninput="convertFromDms()" />
@@ -536,7 +610,7 @@
               </select>
             </div>
             <div style="margin-top:6px; font-size:11px; color:var(--muted);">Longitude (Bujur):</div>
-            <div style="display:grid; grid-template-columns:1fr 1fr 1.2fr 0.9fr; gap:5px; margin-top:3px;">
+            <div class="coord-grid-4" style="margin-top:3px;">
               <input type="number" id="dmsLonD" placeholder="Deg (°)" oninput="convertFromDms()" />
               <input type="number" id="dmsLonM" placeholder="Min (')" oninput="convertFromDms()" />
               <input type="number" step="any" id="dmsLonS" placeholder='Sec (")' oninput="convertFromDms()" />
@@ -572,7 +646,7 @@
       </div>
     </section>
 
-    <!-- TAB ALAT TAKTIS: KOMPAS BIDIK & RESECTION -->
+    <!-- TAB ALAT TAKTIS -->
     <section id="tabTactical" class="section hidden">
       <div class="grid-2">
         <div class="card" style="text-align:center;">
@@ -594,12 +668,12 @@
           <p style="font-size:12px; color:var(--muted); margin-bottom:8px;">
             Masukkan koordinat desimal 2 puncak/titik dikenal beserta sudut kompas bidikan dari posisi Anda.
           </p>
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-bottom:8px;">
+          <div class="coord-grid-3" style="margin-bottom:8px;">
             <input type="number" step="any" id="resLat1" placeholder="Lat Titik 1" />
             <input type="number" step="any" id="resLon1" placeholder="Lon Titik 1" />
             <input type="number" step="any" id="resAz1" placeholder="Azimuth 1 (°)" />
           </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-bottom:8px;">
+          <div class="coord-grid-3" style="margin-bottom:8px;">
             <input type="number" step="any" id="resLat2" placeholder="Lat Titik 2" />
             <input type="number" step="any" id="resLon2" placeholder="Lon Titik 2" />
             <input type="number" step="any" id="resAz2" placeholder="Azimuth 2 (°)" />
@@ -610,7 +684,7 @@
       </div>
     </section>
 
-    <!-- TAB KEBUGARAN, KESEHATAN & SMARTWATCH SYNC -->
+    <!-- TAB KEBUGARAN, KESEHATAN & SMARTWATCH -->
     <section id="tabHealthWatch" class="section hidden">
       <div class="grid-2">
         <div class="card">
@@ -680,7 +754,7 @@
 
           <details style="background:#0b100c; border:1px solid var(--border); border-radius:8px; padding:8px 10px;">
             <summary style="cursor:pointer; font-size:12px; color:var(--amber); font-weight:600;">🩺 Input Manual Tanda Vital (Jika Tanpa Smartwatch)</summary>
-            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin:8px 0;">
+            <div class="coord-grid-3" style="margin:8px 0;">
               <input type="number" id="manualHrInput" placeholder="Nadi (bpm)" />
               <input type="number" id="manualSpo2Input" placeholder="SpO2 (%)" />
               <input type="number" step="0.1" id="manualTempInput" placeholder="Suhu (°C)" />
@@ -690,7 +764,6 @@
         </div>
       </div>
 
-      <!-- TABEL MONITORING KESEHATAN & SMARTWATCH KHUSUS ADMIN -->
       <div id="adminHealthMonitorCard" class="card hidden" style="margin-top:14px;">
         <h3>📊 Monitoring Kebugaran, Kesehatan &amp; Smartwatch Seluruh Anggota (Admin Only)</h3>
         <div class="table-wrap">
@@ -714,7 +787,7 @@
       </div>
     </section>
 
-    <!-- TAB KHUSUS ADMIN: KELOLA DATA ANGGOTA -->
+    <!-- TAB ADMIN: KELOLA ANGGOTA -->
     <section id="tabAdminUsers" class="section hidden">
       <div class="grid-2">
         <div class="card">
@@ -834,7 +907,7 @@
       </div>
     </section>
 
-    <!-- TAB KHUSUS ADMIN: PENGATURAN SERVER CLOUD (FIREBASE) -->
+    <!-- TAB ADMIN: SERVER CLOUD -->
     <section id="tabAdminSync" class="section hidden">
       <div class="card" style="max-width:680px;">
         <h3>☁️ Sinkronisasi Lintas Perangkat (Laptop Web &harr; Android APK)</h3>
@@ -864,34 +937,43 @@
         '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;'
       }[c]));
     }
-
-    function escapeXml(str) {
-      return escapeHtml(str);
+    function escapeXml(str) { return escapeHtml(str); }
+    function sanitizeFilename(name) {
+      return String(name || 'file').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60) || 'file';
     }
 
-    const savedGpxRec = JSON.parse(localStorage.getItem('bakoppak_gpx_rec') || 'null');
-    const savedUsers = JSON.parse(localStorage.getItem('bakoppak_users') || 'null');
-    const normalizedUsers = Array.isArray(savedUsers)
-      ? savedUsers.filter(Boolean)
-      : DEFAULT_USERS;
+    function safeJsonParse(raw, fallback) {
+      try {
+        const parsed = JSON.parse(raw);
+        return parsed ?? fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    const savedGpxRec = safeJsonParse(localStorage.getItem('bakoppak_gpx_rec'), null);
+    const savedUsers = safeJsonParse(localStorage.getItem('bakoppak_users'), null);
+    const normalizedUsers = Array.isArray(savedUsers) ? savedUsers.filter(Boolean) : DEFAULT_USERS;
+    const savedInterval = Number(localStorage.getItem('bakoppak_beacon_interval') || 30000);
 
     let state = {
       users: normalizedUsers,
-      beacons: JSON.parse(localStorage.getItem('bakoppak_beacons') || '{}'),
-      trails: JSON.parse(localStorage.getItem('bakoppak_trails') || '{}'),
-      waypoints: JSON.parse(localStorage.getItem('bakoppak_waypoints') || '[]'),
+      beacons: safeJsonParse(localStorage.getItem('bakoppak_beacons'), {}),
+      trails: safeJsonParse(localStorage.getItem('bakoppak_trails'), {}),
+      waypoints: safeJsonParse(localStorage.getItem('bakoppak_waypoints'), []),
       activeWaypointId: localStorage.getItem('bakoppak_active_wpt') || null,
-      polygons: JSON.parse(localStorage.getItem('bakoppak_polygons_admin') || '[]'),
-      healthProfile: JSON.parse(localStorage.getItem('bakoppak_health_profile') || 'null') || {
+      polygons: safeJsonParse(localStorage.getItem('bakoppak_polygons_admin'), []),
+      deletedPolygonIds: safeJsonParse(localStorage.getItem('bakoppak_deleted_polygons'), {}),
+      healthProfile: safeJsonParse(localStorage.getItem('bakoppak_health_profile'), null) || {
         tinggi: '', berat: '', statusFit: 'Prima / Siap Operasi', fatigue: '', riwayatMedis: '', catatanDarurat: ''
       },
-      smartwatch: JSON.parse(localStorage.getItem('bakoppak_smartwatch') || 'null') || {
+      smartwatch: safeJsonParse(localStorage.getItem('bakoppak_smartwatch'), null) || {
         connected: false, source: '', heartRate: null, spo2: null, steps: 0, temp: null, updatedAt: null
       },
-      currentUser: JSON.parse(localStorage.getItem('bakoppak_session') || 'null'),
+      currentUser: safeJsonParse(localStorage.getItem('bakoppak_session'), null),
       firebaseUrl: localStorage.getItem('bakoppak_firebase_url') || DEFAULT_FIREBASE_URL,
       beaconActive: true,
-      beaconIntervalMs: 30000,
+      beaconIntervalMs: Number.isFinite(savedInterval) && savedInterval >= 5000 ? savedInterval : 30000,
       sosActive: false,
       showTrails: true,
       lastGps: null,
@@ -914,28 +996,54 @@
     let adminMap = null, userMap = null;
     let adminLayerGroup = null, userLayerGroup = null;
     let adminWaypointLayer = null, userWaypointLayer = null;
-    let adminPolygonLayer = null, polyDraftLayer = null;
+    let adminPolygonLayer = null, userPolygonLayer = null, polyDraftLayer = null;
     let adminImportedGpxLayer = null, userImportedGpxLayer = null;
     let adminKarvakLayer = null, userKarvakLayer = null;
     let adminBaseLayers = {}, userBaseLayers = {};
     let beaconTimer = null, syncTimer = null, watchId = null, gpxClockTimer = null, smartwatchPollTimer = null;
-    let sosHoldTimer = null, wakeLock = null;
+    let sosHoldTimer = null, wakeLock = null, lastSosAlertKey = '';
     let isDrawingPolygon = false, polyDraftPoints = [];
+    let compassSensorBound = false;
+    let smoothedHeadingDeg = null;
+    let needleContinuousDeg = null;
+    let targetArrowContinuousDeg = null;
+    let isSyncingPolygons = false;
+
+    function trimGpxPointsIfNeeded() {
+      const pts = state.gpxRecorder.points;
+      if (!Array.isArray(pts) || pts.length <= 4000) return;
+      const keepRecent = pts.slice(-2000);
+      const older = pts.slice(0, -2000).filter((_, idx) => idx % 2 === 0);
+      state.gpxRecorder.points = [...older, ...keepRecent];
+    }
 
     function saveLocal() {
-      localStorage.setItem('bakoppak_users', JSON.stringify(state.users));
-      localStorage.setItem('bakoppak_beacons', JSON.stringify(state.beacons));
-      localStorage.setItem('bakoppak_trails', JSON.stringify(state.trails));
-      localStorage.setItem('bakoppak_gpx_rec', JSON.stringify(state.gpxRecorder));
-      localStorage.setItem('bakoppak_waypoints', JSON.stringify(state.waypoints));
+      trimGpxPointsIfNeeded();
+      const entries = [
+        ['bakoppak_users', JSON.stringify(state.users)],
+        ['bakoppak_beacons', JSON.stringify(state.beacons)],
+        ['bakoppak_trails', JSON.stringify(state.trails)],
+        ['bakoppak_gpx_rec', JSON.stringify(state.gpxRecorder)],
+        ['bakoppak_waypoints', JSON.stringify(state.waypoints)],
+        ['bakoppak_polygons_admin', JSON.stringify(state.polygons)],
+        ['bakoppak_deleted_polygons', JSON.stringify(state.deletedPolygonIds)],
+        ['bakoppak_health_profile', JSON.stringify(state.healthProfile)],
+        ['bakoppak_smartwatch', JSON.stringify(state.smartwatch)],
+        ['bakoppak_beacon_interval', String(state.beaconIntervalMs)]
+      ];
+      for (const [k, v] of entries) {
+        try {
+          localStorage.setItem(k, v);
+        } catch (e) {
+          if (k === 'bakoppak_gpx_rec') {
+            state.gpxRecorder.points = state.gpxRecorder.points.slice(-500);
+            try { localStorage.setItem(k, JSON.stringify(state.gpxRecorder)); } catch (_) {}
+          }
+        }
+      }
       if (state.activeWaypointId) localStorage.setItem('bakoppak_active_wpt', state.activeWaypointId);
       else localStorage.removeItem('bakoppak_active_wpt');
-      localStorage.setItem('bakoppak_polygons_admin', JSON.stringify(state.polygons));
-      localStorage.setItem('bakoppak_health_profile', JSON.stringify(state.healthProfile));
-      localStorage.setItem('bakoppak_smartwatch', JSON.stringify(state.smartwatch));
-      if (state.firebaseUrl) {
-        localStorage.setItem('bakoppak_firebase_url', state.firebaseUrl);
-      }
+      if (state.firebaseUrl) localStorage.setItem('bakoppak_firebase_url', state.firebaseUrl);
     }
 
     document.getElementById('loginForm').addEventListener('submit', async function(e) {
@@ -998,6 +1106,8 @@
       const roleLabel = u.role === 'admin' ? 'ADMINISTRATOR' : 'ANGGOTA';
       document.getElementById('currentUserBadge').textContent = `${u.nama} (${u.noAnggota}) • ${roleLabel}`;
       document.getElementById('firebaseUrlInput').value = state.firebaseUrl;
+      const intSel = document.getElementById('beaconIntervalSelect');
+      if (intSel) intSel.value = String(state.beaconIntervalMs);
 
       buildNavTabs();
       initCompassDialTicks();
@@ -1024,7 +1134,7 @@
           initAdminMap();
           renderAdminBeacons();
           renderMembersTable();
-          renderAdminPolygons();
+          renderPolygonsUi();
           renderAdminHealthMonitor();
         }, 150);
       } else {
@@ -1033,6 +1143,7 @@
           initUserMap();
           renderUserOwnMap();
           renderWaypointsOnMaps();
+          renderPolygonsUi();
         }, 150);
       }
 
@@ -1040,9 +1151,7 @@
         if (state.beaconActive && state.lastGps) transmitBeacon(state.lastGps);
       }, state.beaconIntervalMs);
 
-      smartwatchPollTimer = setInterval(() => {
-        pollAndroidSmartwatchBridge(false);
-      }, 10000);
+      smartwatchPollTimer = setInterval(() => pollAndroidSmartwatchBridge(false), 10000);
       pollAndroidSmartwatchBridge(false);
 
       if (state.firebaseUrl) {
@@ -1084,8 +1193,8 @@
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.tab === tabId);
       });
-      if (tabId === 'tabAdminMap' && adminMap) setTimeout(() => { adminMap.invalidateSize(); renderWaypointsOnMaps(); renderAdminPolygons(); }, 100);
-      if (tabId === 'tabUserMap' && userMap) setTimeout(() => { userMap.invalidateSize(); renderWaypointsOnMaps(); }, 100);
+      if (tabId === 'tabAdminMap' && adminMap) setTimeout(() => { adminMap.invalidateSize(); renderWaypointsOnMaps(); renderPolygonsUi(); }, 100);
+      if (tabId === 'tabUserMap' && userMap) setTimeout(() => { userMap.invalidateSize(); renderWaypointsOnMaps(); renderPolygonsUi(); }, 100);
       if (tabId === 'tabHealthWatch' && state.currentUser.role === 'admin') renderAdminHealthMonitor();
     }
 
@@ -1095,6 +1204,14 @@
         sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, attribution: 'Esri' }),
         osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: 'OSM' })
       };
+    }
+
+    function ensureDraftLayerOnActiveMap() {
+      if (!polyDraftLayer) polyDraftLayer = L.layerGroup();
+      const mapObj = state.currentUser?.role === 'admin' ? adminMap : userMap;
+      if (mapObj && !mapObj.hasLayer(polyDraftLayer)) {
+        polyDraftLayer.addTo(mapObj);
+      }
     }
 
     function bindMapLongPressForWaypoint(mapObj) {
@@ -1149,7 +1266,7 @@
       adminLayerGroup = L.layerGroup().addTo(adminMap);
       adminWaypointLayer = L.layerGroup().addTo(adminMap);
       adminPolygonLayer = L.layerGroup().addTo(adminMap);
-      polyDraftLayer = L.layerGroup().addTo(adminMap);
+      ensureDraftLayerOnActiveMap();
 
       bindMapLongPressForWaypoint(adminMap);
       adminMap.on('click', (e) => {
@@ -1159,7 +1276,7 @@
       });
 
       renderWaypointsOnMaps();
-      renderAdminPolygons();
+      renderPolygonsUi();
     }
 
     function initUserMap() {
@@ -1168,19 +1285,31 @@
       userMap = L.map('userMap', { center: [-7.1312, 110.3456], zoom: 15, layers: [userBaseLayers.topo] });
       userLayerGroup = L.layerGroup().addTo(userMap);
       userWaypointLayer = L.layerGroup().addTo(userMap);
+      userPolygonLayer = L.layerGroup().addTo(userMap);
+      ensureDraftLayerOnActiveMap();
+
       bindMapLongPressForWaypoint(userMap);
+      userMap.on('click', (e) => {
+        if (!isDrawingPolygon) return;
+        polyDraftPoints.push([e.latlng.lat, e.latlng.lng]);
+        renderPolygonDraft();
+      });
+
       renderWaypointsOnMaps();
+      renderPolygonsUi();
     }
 
     function switchBasemap(target, type) {
       const mapObj = target === 'admin' ? adminMap : userMap;
       const layers = target === 'admin' ? adminBaseLayers : userBaseLayers;
+      if (!mapObj || !layers[type]) return;
       Object.values(layers).forEach(l => mapObj.removeLayer(l));
       layers[type].addTo(mapObj);
     }
 
     function toggleKarvakGrid(target) {
       const mapObj = target === 'admin' ? adminMap : userMap;
+      if (!mapObj) return;
       let existing = target === 'admin' ? adminKarvakLayer : userKarvakLayer;
       if (existing) {
         mapObj.removeLayer(existing);
@@ -1200,7 +1329,7 @@
       if (target === 'admin') adminKarvakLayer = lines; else userKarvakLayer = lines;
     }
 
-    /* ==================== WAYPOINT (DMS DEFAULT & NAVIGASI ARAH) ==================== */
+    /* ==================== WAYPOINT ==================== */
     function addWaypointObject(name, lat, lon, focusOnMap) {
       const dms = decToDms(lat, lon);
       const wpt = {
@@ -1257,9 +1386,7 @@
       const os = parseFloat(document.getElementById('wptLonS').value) || 0;
       const odir = document.getElementById('wptLonDir').value;
 
-      if (isNaN(ld) || isNaN(od)) {
-        return alert('Masukkan minimal Derajat (°) Lintang dan Bujur dalam format DMS.');
-      }
+      if (isNaN(ld) || isNaN(od)) return alert('Masukkan minimal Derajat (°) Lintang dan Bujur dalam format DMS.');
 
       let lat = Math.abs(ld) + Math.abs(lm) / 60 + Math.abs(ls) / 3600;
       if (ldir === 'S') lat = -lat;
@@ -1276,6 +1403,7 @@
       const wpt = state.waypoints.find(w => w.id === wptId);
       if (!wpt) return;
       state.activeWaypointId = wpt.id;
+      targetArrowContinuousDeg = null;
       saveLocal();
       renderWaypointsList();
       renderWaypointsOnMaps();
@@ -1298,6 +1426,7 @@
 
     function stopWaypointNavigation() {
       state.activeWaypointId = null;
+      targetArrowContinuousDeg = null;
       saveLocal();
       renderWaypointsList();
       renderWaypointsOnMaps();
@@ -1311,6 +1440,7 @@
       state.waypoints = state.waypoints.filter(w => w.id !== wptId);
       if (state.activeWaypointId === wptId) {
         state.activeWaypointId = null;
+        targetArrowContinuousDeg = null;
       }
       saveLocal();
       renderWaypointsList();
@@ -1336,6 +1466,12 @@
       ];
       const idx = Math.round(((deg % 360) + 360) % 360 / 22.5) % 16;
       return dirs[idx];
+    }
+
+    function stepContinuousAngle(prevContinuous, newTargetDeg) {
+      if (prevContinuous === null || isNaN(prevContinuous)) return newTargetDeg;
+      const delta = ((newTargetDeg - prevContinuous) % 360 + 540) % 360 - 180;
+      return prevContinuous + delta;
     }
 
     function updateWaypointNavigationTelemetry() {
@@ -1373,7 +1509,8 @@
 
       arrow.classList.remove('hidden');
       const relAngle = (bearing - state.lastHeadingDeg + 360) % 360;
-      arrow.style.transform = `rotate(${relAngle}deg)`;
+      targetArrowContinuousDeg = stepContinuousAngle(targetArrowContinuousDeg, relAngle);
+      arrow.style.transform = `rotate(${targetArrowContinuousDeg.toFixed(2)}deg)`;
     }
 
     function renderWaypointsList() {
@@ -1385,6 +1522,7 @@
       }
       el.innerHTML = state.waypoints.map(w => {
         const isActive = w.id === state.activeWaypointId;
+        const safeId = encodeURIComponent(w.id);
         return `
           <div class="coord-box" style="${isActive ? 'border-color:var(--amber);' : ''}">
             <div>
@@ -1392,8 +1530,8 @@
               <div style="font-size:11px; color:var(--muted);">${escapeHtml(w.dmsLat)} | ${escapeHtml(w.dmsLon)}</div>
             </div>
             <div style="display:flex; gap:4px; flex-wrap:wrap;">
-              <button class="btn-sm ${isActive ? 'btn-amber' : 'btn-primary'}" onclick="startWaypointNavigation('${escapeHtml(w.id)}')">🧭 Navigasi</button>
-              <button class="btn-sm btn-danger" onclick="deleteWaypoint('${escapeHtml(w.id)}')">✕</button>
+              <button class="btn-sm ${isActive ? 'btn-amber' : 'btn-primary'}" onclick="startWaypointNavigation(decodeURIComponent('${safeId}'))">🧭 Navigasi</button>
+              <button class="btn-sm btn-danger" onclick="deleteWaypoint(decodeURIComponent('${safeId}'))">✕</button>
             </div>
           </div>
         `;
@@ -1426,7 +1564,7 @@
       updateWaypointNavigationTelemetry();
     }
 
-    /* ==================== KOMPAS LINGKARAN ANGKA & ARAH MATA ANGIN ==================== */
+    /* ==================== KOMPAS ==================== */
     function initCompassDialTicks() {
       const dial = document.getElementById('compassDial');
       if (!dial || dial.dataset.ready === '1') return;
@@ -1445,38 +1583,155 @@
       dial.innerHTML = html;
     }
 
-    /* ==================== POLYGON MULTI-FORMAT (ADMIN ONLY & SYNC CLOUD) ==================== */
+    /* ==================== POLYGON (PANJANG, LEBAR, LUAS) ==================== */
+    function computePolygonDimensions(coords) {
+      if (!Array.isArray(coords) || coords.length < 3) {
+        return { perimeterM: 0, areaM2: 0, lengthM: 0, widthM: 0, lengthStr: '0 m', widthStr: '0 m', areaStr: '0 m²', perimeterStr: '0 m', label: 'Panjang: 0 m | Lebar: 0 m | Luas: 0 m²' };
+      }
+      const pts = coords.filter(p => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1]))).map(p => [Number(p[0]), Number(p[1])]);
+      if (pts.length > 3 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop();
+      if (pts.length < 3) {
+        return { perimeterM: 0, areaM2: 0, lengthM: 0, widthM: 0, lengthStr: '0 m', widthStr: '0 m', areaStr: '0 m²', perimeterStr: '0 m', label: 'Panjang: 0 m | Lebar: 0 m | Luas: 0 m²' };
+      }
+
+      const refLat = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+      const refLon = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+      const mPerDegLat = 111320;
+      const mPerDegLon = 111320 * Math.cos(refLat * Math.PI / 180);
+
+      const ptsXy = pts.map(p => [(p[1] - refLon) * mPerDegLon, (p[0] - refLat) * mPerDegLat]);
+      let area2 = 0;
+      let perimeterM = 0;
+      let maxSideM = 0;
+      let minSideM = Infinity;
+
+      for (let i = 0; i < ptsXy.length; i++) {
+        const a = ptsXy[i];
+        const b = ptsXy[(i + 1) % ptsXy.length];
+        area2 += (a[0] * b[1] - b[0] * a[1]);
+        const segM = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        perimeterM += segM;
+        if (segM > maxSideM) maxSideM = segM;
+        if (segM < minSideM) minSideM = segM;
+      }
+
+      const areaM2 = Math.abs(area2) * 0.5;
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      ptsXy.forEach(([x, y]) => {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      });
+      const spanX = maxX - minX;
+      const spanY = maxY - minY;
+      const lengthM = Math.max(spanX, spanY, maxSideM);
+      const widthM = Math.min(spanX, spanY) > 0 ? Math.min(spanX, spanY) : (minSideM === Infinity ? 0 : minSideM);
+
+      const fmtDist = (m) => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`;
+      const fmtArea = (m2) => {
+        if (m2 >= 1000000) return `${(m2 / 1000000).toFixed(3)} km²`;
+        if (m2 >= 10000) return `${(m2 / 10000).toFixed(2)} ha (${Math.round(m2).toLocaleString('id-ID')} m²)`;
+        return `${Math.round(m2).toLocaleString('id-ID')} m²`;
+      };
+
+      const lengthStr = fmtDist(lengthM);
+      const widthStr = fmtDist(widthM);
+      const areaStr = fmtArea(areaM2);
+      const perimeterStr = fmtDist(perimeterM);
+
+      return {
+        perimeterM: Math.round(perimeterM),
+        areaM2: Math.round(areaM2),
+        lengthM: Math.round(lengthM),
+        widthM: Math.round(widthM),
+        lengthStr,
+        widthStr,
+        areaStr,
+        perimeterStr,
+        label: `Panjang: ${lengthStr} | Lebar: ${widthStr} | Luas: ${areaStr} (Kel: ${perimeterStr})`
+      };
+    }
+
+    function updateLivePolygonMetricsBanner() {
+      const adminBanner = document.getElementById('adminPolyLiveMetrics');
+      const userBanner = document.getElementById('userPolyLiveMetrics');
+      const isAdmin = state.currentUser && state.currentUser.role === 'admin';
+
+      if (!isDrawingPolygon || polyDraftPoints.length < 2) {
+        if (adminBanner) adminBanner.classList.add('hidden');
+        if (userBanner) userBanner.classList.add('hidden');
+        return;
+      }
+
+      let html = '';
+      if (polyDraftPoints.length === 2) {
+        const dKm = haversineKm(polyDraftPoints[0][0], polyDraftPoints[0][1], polyDraftPoints[1][0], polyDraftPoints[1][1]);
+        const dStr = dKm < 1 ? `${Math.round(dKm * 1000)} m` : `${dKm.toFixed(2)} km`;
+        html = `📐 Mode Gambar (${polyDraftPoints.length} titik): Jarak sisi awal <strong>${dStr}</strong> — tambah 1 titik lagi untuk menghitung Luas.`;
+      } else {
+        const dim = computePolygonDimensions(polyDraftPoints);
+        html = `📐 Ukuran Polygon (${polyDraftPoints.length} titik): <strong>Panjang ${dim.lengthStr}</strong> • <strong>Lebar ${dim.widthStr}</strong> • <strong>Luas ${dim.areaStr}</strong> • Keliling ${dim.perimeterStr}`;
+      }
+
+      if (adminBanner) {
+        adminBanner.innerHTML = html;
+        adminBanner.classList.toggle('hidden', !isAdmin);
+      }
+      if (userBanner) {
+        userBanner.innerHTML = html;
+        userBanner.classList.toggle('hidden', isAdmin);
+      }
+    }
+
+    function canCurrentUserSeePolygon(p) {
+      if (!p || !state.currentUser) return false;
+      const me = state.currentUser.username.toLowerCase();
+      if (state.currentUser.role === 'admin') return true;
+      const owner = String(p.createdBy || '').toLowerCase();
+      const targetUser = String(p.targetUser || '').toLowerCase();
+      return owner === me || targetUser === me || targetUser === 'all';
+    }
+
     function togglePolygonDrawMode() {
-      if (state.currentUser.role !== 'admin') return;
       isDrawingPolygon = !isDrawingPolygon;
       polyDraftPoints = [];
+      ensureDraftLayerOnActiveMap();
       if (polyDraftLayer) polyDraftLayer.clearLayers();
       updatePolygonDrawButtons();
+      updateLivePolygonMetricsBanner();
       if (isDrawingPolygon) {
         alert('Mode Gambar Polygon Aktif: Klik titik-titik sudut area di peta, lalu tekan "Simpan Polygon".');
       }
     }
 
     function updatePolygonDrawButtons() {
-      const topBtn = document.getElementById('adminPolyDrawBtn');
-      const startBtn = document.getElementById('btnStartPolyDraw');
-      const finBtn = document.getElementById('btnFinishPolyDraw');
-      const canBtn = document.getElementById('btnCancelPolyDraw');
-      if (!topBtn) return;
-      if (isDrawingPolygon) {
-        topBtn.textContent = '⬟ Sedang Gambar...';
-        startBtn.classList.add('hidden');
-        finBtn.classList.remove('hidden');
-        canBtn.classList.remove('hidden');
-      } else {
-        topBtn.textContent = '⬟ Gambar Polygon';
-        startBtn.classList.remove('hidden');
-        finBtn.classList.add('hidden');
-        canBtn.classList.add('hidden');
-      }
+      const pairs = [
+        { top: 'adminPolyDrawBtn', start: 'btnStartPolyDraw', fin: 'btnFinishPolyDraw', can: 'btnCancelPolyDraw' },
+        { top: 'userPolyDrawBtn', start: 'btnUserStartPolyDraw', fin: 'btnUserFinishPolyDraw', can: 'btnUserCancelPolyDraw' }
+      ];
+      pairs.forEach(ids => {
+        const topBtn = document.getElementById(ids.top);
+        const startBtn = document.getElementById(ids.start);
+        const finBtn = document.getElementById(ids.fin);
+        const canBtn = document.getElementById(ids.can);
+        if (!topBtn || !startBtn || !finBtn || !canBtn) return;
+        if (isDrawingPolygon) {
+          topBtn.textContent = '⬟ Sedang Gambar...';
+          startBtn.classList.add('hidden');
+          finBtn.classList.remove('hidden');
+          canBtn.classList.remove('hidden');
+        } else {
+          topBtn.textContent = '⬟ Gambar Polygon';
+          startBtn.classList.remove('hidden');
+          finBtn.classList.add('hidden');
+          canBtn.classList.add('hidden');
+        }
+      });
     }
 
     function renderPolygonDraft() {
+      ensureDraftLayerOnActiveMap();
       if (!polyDraftLayer) return;
       polyDraftLayer.clearLayers();
       polyDraftPoints.forEach((pt, idx) => {
@@ -1486,22 +1741,26 @@
         L.polyline(polyDraftPoints, { color: '#f59e0b', weight: 2.5, dashArray: '5,5' }).addTo(polyDraftLayer);
       }
       if (polyDraftPoints.length >= 3) {
-        L.polygon(polyDraftPoints, { color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.2, weight: 2 }).addTo(polyDraftLayer);
+        const dim = computePolygonDimensions(polyDraftPoints);
+        L.polygon(polyDraftPoints, { color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.2, weight: 2 })
+          .bindTooltip(`P: ${dim.lengthStr} | L: ${dim.widthStr} | Luas: ${dim.areaStr}`, { permanent: true, direction: 'center' })
+          .addTo(polyDraftLayer);
       }
+      updateLivePolygonMetricsBanner();
     }
 
     function finishPolygonDrawing() {
-      if (polyDraftPoints.length < 3) {
-        return alert('Minimal diperlukan 3 titik sudut untuk membentuk polygon.');
-      }
-      const nameInput = document.getElementById('polygonNameInput');
-      const name = nameInput.value.trim() || `Polygon Area ${state.polygons.length + 1}`;
-      nameInput.value = '';
-      saveNewAdminPolygon(name, polyDraftPoints);
+      if (polyDraftPoints.length < 3) return alert('Minimal diperlukan 3 titik sudut untuk membentuk polygon.');
+      const isAdmin = state.currentUser.role === 'admin';
+      const nameInput = document.getElementById(isAdmin ? 'polygonNameInput' : 'userPolygonNameInput');
+      const name = (nameInput ? nameInput.value.trim() : '') || `Polygon Area ${state.polygons.length + 1}`;
+      if (nameInput) nameInput.value = '';
+      saveNewPolygon(name, polyDraftPoints);
       isDrawingPolygon = false;
       polyDraftPoints = [];
       if (polyDraftLayer) polyDraftLayer.clearLayers();
       updatePolygonDrawButtons();
+      updateLivePolygonMetricsBanner();
     }
 
     function cancelPolygonDrawing() {
@@ -1509,74 +1768,181 @@
       polyDraftPoints = [];
       if (polyDraftLayer) polyDraftLayer.clearLayers();
       updatePolygonDrawButtons();
+      updateLivePolygonMetricsBanner();
     }
 
-    function saveNewAdminPolygon(name, coordsLatLon) {
-      if (state.currentUser.role !== 'admin') return;
+    async function saveNewPolygon(name, coordsLatLon) {
+      const isAdmin = state.currentUser.role === 'admin';
+      const cleanCoords = coordsLatLon.map(p => [Number(p[0].toFixed(6)), Number(p[1].toFixed(6))]);
+      const dim = computePolygonDimensions(cleanCoords);
       const poly = {
         id: 'poly_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
         name,
-        coords: coordsLatLon.map(p => [Number(p[0].toFixed(6)), Number(p[1].toFixed(6))]),
+        coords: cleanCoords,
+        dimensions: dim,
+        panjang: dim.lengthStr,
+        lebar: dim.widthStr,
+        luas: dim.areaStr,
+        keliling: dim.perimeterStr,
         createdBy: state.currentUser.username,
+        createdByName: state.currentUser.nama,
+        createdByRole: state.currentUser.role,
+        sentToAdmin: isAdmin,
+        targetUser: '',
+        targetUserName: '',
         updatedAt: Date.now()
       };
+      delete state.deletedPolygonIds[poly.id];
       state.polygons.push(poly);
       saveLocal();
-      renderAdminPolygons();
-      if (state.firebaseUrl) pushPolygonsToCloud();
+      renderPolygonsUi();
+      if (state.firebaseUrl) await pushPolygonsToCloud();
     }
 
-    function deleteAdminPolygon(polyId) {
-      if (state.currentUser.role !== 'admin') return;
-      state.polygons = state.polygons.filter(p => p.id !== polyId);
+    async function sendUserPolygonToAdmin(polyId) {
+      if (state.currentUser.role === 'admin') return;
+      const poly = state.polygons.find(p => p.id === polyId);
+      if (!poly) return;
+      poly.sentToAdmin = true;
+      poly.sentAt = Date.now();
+      poly.updatedAt = Date.now();
       saveLocal();
-      renderAdminPolygons();
-      if (state.firebaseUrl) pushPolygonsToCloud();
+      renderPolygonsUi();
+      if (state.firebaseUrl) await pushPolygonsToCloud();
+      alert(`Polygon "${poly.name}" berhasil dikirim ke Administrator Posko!`);
     }
 
-    function focusAdminPolygon(polyId) {
+    async function sendAdminPolygonToUser(polyId) {
+      if (state.currentUser.role !== 'admin') return;
+      const poly = state.polygons.find(p => p.id === polyId);
+      if (!poly) return;
+      const sel = document.getElementById(`polyTargetSel_${polyId}`);
+      const targetVal = sel ? sel.value : '';
+      if (!targetVal) return alert('Pilih user tujuan terlebih dahulu sebelum mengirim polygon.');
+      const targetObj = state.users.find(u => u.username.toLowerCase() === targetVal.toLowerCase());
+      poly.targetUser = targetVal;
+      poly.targetUserName = targetVal === 'ALL' ? 'Semua Anggota' : (targetObj ? `${targetObj.nama} (${targetObj.noAnggota})` : targetVal);
+      poly.sentAt = Date.now();
+      poly.updatedAt = Date.now();
+      saveLocal();
+      renderPolygonsUi();
+      if (state.firebaseUrl) await pushPolygonsToCloud();
+      alert(`Polygon "${poly.name}" berhasil dikirim ke ${poly.targetUserName}!`);
+    }
+
+    async function deletePolygonById(polyId) {
+      const poly = state.polygons.find(p => p.id === polyId);
+      if (!poly) return;
+      const isAdmin = state.currentUser.role === 'admin';
+      const isOwner = String(poly.createdBy || '').toLowerCase() === state.currentUser.username.toLowerCase();
+      if (!isAdmin && !isOwner) return alert('Polygon kiriman Admin tidak dapat dihapus oleh user.');
+      state.polygons = state.polygons.filter(p => p.id !== polyId);
+      state.deletedPolygonIds[polyId] = Date.now();
+      saveLocal();
+      renderPolygonsUi();
+      if (state.firebaseUrl) await pushPolygonsToCloud();
+    }
+
+    function focusPolygonById(polyId) {
       const p = state.polygons.find(x => x.id === polyId);
-      if (p && adminMap && p.coords.length > 0) {
-        adminMap.fitBounds(p.coords, { padding: [40, 40], maxZoom: 16 });
+      const mapObj = state.currentUser.role === 'admin' ? adminMap : userMap;
+      if (p && mapObj && p.coords.length > 0) {
+        mapObj.fitBounds(p.coords, { padding: [40, 40], maxZoom: 16 });
       }
     }
 
-    function renderAdminPolygons() {
-      if (state.currentUser.role !== 'admin') return;
-      if (adminPolygonLayer) {
-        adminPolygonLayer.clearLayers();
-        state.polygons.forEach(p => {
+    function renderPolygonsUi() {
+      if (!state.currentUser) return;
+      const isAdmin = state.currentUser.role === 'admin';
+      const visiblePolys = state.polygons.filter(canCurrentUserSeePolygon);
+
+      [ { mapObj: adminMap, layer: adminPolygonLayer }, { mapObj: userMap, layer: userPolygonLayer } ].forEach(({ mapObj, layer }) => {
+        if (!mapObj || !layer) return;
+        layer.clearLayers();
+        visiblePolys.forEach(p => {
           if (!Array.isArray(p.coords) || p.coords.length < 3) return;
           const firstDms = decToDms(p.coords[0][0], p.coords[0][1]);
-          L.polygon(p.coords, { color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.22, weight: 3 })
-            .bindTooltip(`⬟ ${escapeHtml(p.name)}`, { permanent: true, direction: 'center' })
-            .bindPopup(`<div style="color:#111;font-size:12px;"><b>⬟ ${escapeXml(p.name)}</b><br/>Jumlah Titik: ${p.coords.length}<br/>Titik 1 (DMS): ${escapeXml(firstDms.latStr)}, ${escapeXml(firstDms.lonStr)}</div>`)
-            .addTo(adminPolygonLayer);
+          const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
+          const fromUser = p.createdByRole !== 'admin';
+          const strokeColor = fromUser ? '#38bdf8' : '#f59e0b';
+          L.polygon(p.coords, { color: strokeColor, fillColor: strokeColor, fillOpacity: 0.22, weight: 3 })
+            .bindTooltip(`⬟ ${escapeHtml(p.name)} (${escapeHtml(dim.areaStr)})`, { permanent: true, direction: 'center' })
+            .bindPopup(`<div style="color:#111;font-size:12px;"><b>⬟ ${escapeXml(p.name)}</b><br/>Panjang: <b>${escapeXml(dim.lengthStr)}</b> | Lebar: <b>${escapeXml(dim.widthStr)}</b><br/>Luas: <b>${escapeXml(dim.areaStr)}</b><br/>Pembuat: ${escapeXml(p.createdByName || p.createdBy || '-')}<br/>Jumlah Titik: ${p.coords.length}<br/>Titik 1 (DMS): ${escapeXml(firstDms.latStr)}, ${escapeXml(firstDms.lonStr)}</div>`)
+            .addTo(layer);
         });
-      }
+      });
 
-      const listEl = document.getElementById('adminPolygonList');
-      if (!listEl) return;
-      if (state.polygons.length === 0) {
-        listEl.innerHTML = `<div style="font-size:11px; color:var(--muted);">Belum ada polygon area tersimpan.</div>`;
-        return;
+      if (isAdmin) {
+        const listEl = document.getElementById('adminPolygonList');
+        if (!listEl) return;
+        if (visiblePolys.length === 0) {
+          listEl.innerHTML = `<div style="font-size:11px; color:var(--muted);">Belum ada polygon area tersimpan.</div>`;
+          return;
+        }
+        const regularUsers = state.users.filter(u => u && u.role !== 'admin');
+        listEl.innerHTML = visiblePolys.map(p => {
+          const firstDms = decToDms(p.coords[0][0], p.coords[0][1]);
+          const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
+          const isFromUser = p.createdByRole !== 'admin';
+          const safeId = encodeURIComponent(p.id);
+          const userOptions = regularUsers.map(u => {
+            const selected = String(p.targetUser || '').toLowerCase() === u.username.toLowerCase() ? 'selected' : '';
+            return `<option value="${escapeHtml(u.username)}" ${selected}>${escapeHtml(u.nama)} (${escapeHtml(u.noAnggota)})</option>`;
+          }).join('');
+          return `
+            <div class="coord-box" style="flex-wrap:wrap; ${isFromUser ? 'border-color:var(--info);' : ''}">
+              <div style="flex:1 1 220px;">
+                <strong style="color:${isFromUser ? 'var(--info)' : 'var(--amber)'};">⬟ ${escapeHtml(p.name)}</strong> (${p.coords.length} titik)
+                ${isFromUser ? `<span class="badge badge-online" style="margin-left:4px;">Kiriman User: ${escapeHtml(p.createdByName || p.createdBy)}</span>` : ''}
+                ${p.targetUser ? `<span class="badge badge-admin" style="margin-left:4px;">Terkirim ke: ${escapeHtml(p.targetUserName || p.targetUser)}</span>` : ''}
+                <div style="font-size:11px; color:var(--accent); margin-top:2px;">Panjang: <strong>${escapeHtml(dim.lengthStr)}</strong> • Lebar: <strong>${escapeHtml(dim.widthStr)}</strong> • Luas: <strong>${escapeHtml(dim.areaStr)}</strong></div>
+                <div style="font-size:11px; color:var(--muted);">Titik Awal DMS: ${escapeHtml(firstDms.latStr)} | ${escapeHtml(firstDms.lonStr)}</div>
+              </div>
+              <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;">
+                <select id="polyTargetSel_${escapeHtml(p.id)}" class="btn-sm" style="max-width:170px;">
+                  <option value="">-- Pilih User Tujuan --</option>
+                  <option value="ALL" ${p.targetUser === 'ALL' ? 'selected' : ''}>Semua User Anggota</option>
+                  ${userOptions}
+                </select>
+                <button class="btn-sm btn-primary" onclick="sendAdminPolygonToUser(decodeURIComponent('${safeId}'))">📨 Kirim ke User</button>
+                <button class="btn-sm btn-info" onclick="focusPolygonById(decodeURIComponent('${safeId}'))">🎯 Peta</button>
+                <button class="btn-sm" onclick="exportSinglePolygon(decodeURIComponent('${safeId}'))">📤 Ekspor</button>
+                <button class="btn-sm btn-danger" onclick="deletePolygonById(decodeURIComponent('${safeId}'))">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        const listEl = document.getElementById('userPolygonList');
+        if (!listEl) return;
+        if (visiblePolys.length === 0) {
+          listEl.innerHTML = `<div style="font-size:11px; color:var(--muted);">Belum ada polygon Anda maupun kiriman dari Admin.</div>`;
+          return;
+        }
+        const me = state.currentUser.username.toLowerCase();
+        listEl.innerHTML = visiblePolys.map(p => {
+          const firstDms = decToDms(p.coords[0][0], p.coords[0][1]);
+          const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
+          const isMine = String(p.createdBy || '').toLowerCase() === me;
+          const safeId = encodeURIComponent(p.id);
+          return `
+            <div class="coord-box" style="flex-wrap:wrap; ${!isMine ? 'border-color:var(--amber);' : ''}">
+              <div style="flex:1 1 200px;">
+                <strong style="color:${isMine ? 'var(--accent)' : 'var(--amber)'};">⬟ ${escapeHtml(p.name)}</strong> (${p.coords.length} titik)
+                ${!isMine ? `<span class="badge badge-admin" style="margin-left:4px;">Dari Admin (${escapeHtml(p.createdByName || p.createdBy)})</span>` : (p.sentToAdmin ? `<span class="badge badge-online" style="margin-left:4px;">Terkirim ke Admin</span>` : '')}
+                <div style="font-size:11px; color:var(--accent); margin-top:2px;">Panjang: <strong>${escapeHtml(dim.lengthStr)}</strong> • Lebar: <strong>${escapeHtml(dim.widthStr)}</strong> • Luas: <strong>${escapeHtml(dim.areaStr)}</strong></div>
+                <div style="font-size:11px; color:var(--muted);">Titik Awal DMS: ${escapeHtml(firstDms.latStr)} | ${escapeHtml(firstDms.lonStr)}</div>
+              </div>
+              <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                ${isMine ? `<button class="btn-sm btn-primary" onclick="sendUserPolygonToAdmin(decodeURIComponent('${safeId}'))">📨 Kirim ke Admin</button>` : ''}
+                <button class="btn-sm btn-info" onclick="focusPolygonById(decodeURIComponent('${safeId}'))">🎯 Peta</button>
+                <button class="btn-sm" onclick="exportSinglePolygon(decodeURIComponent('${safeId}'))">📤 Ekspor</button>
+                ${isMine ? `<button class="btn-sm btn-danger" onclick="deletePolygonById(decodeURIComponent('${safeId}'))">✕</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
       }
-      listEl.innerHTML = state.polygons.map(p => {
-        const firstDms = decToDms(p.coords[0][0], p.coords[0][1]);
-        return `
-          <div class="coord-box">
-            <div>
-              <strong style="color:var(--amber);">⬟ ${escapeHtml(p.name)}</strong> (${p.coords.length} titik)
-              <div style="font-size:11px; color:var(--muted);">Titik Awal DMS: ${escapeHtml(firstDms.latStr)} | ${escapeHtml(firstDms.lonStr)}</div>
-            </div>
-            <div style="display:flex; gap:4px; flex-wrap:wrap;">
-              <button class="btn-sm btn-info" onclick="focusAdminPolygon('${escapeHtml(p.id)}')">🎯 Peta</button>
-              <button class="btn-sm" onclick="exportSinglePolygon('${escapeHtml(p.id)}')">📤 Ekspor</button>
-              <button class="btn-sm btn-danger" onclick="deleteAdminPolygon('${escapeHtml(p.id)}')">✕</button>
-            </div>
-          </div>
-        `;
-      }).join('');
     }
 
     function parseDmsCoordinatePair(line) {
@@ -1604,7 +1970,6 @@
       const text = rawText.trim();
       const results = [];
 
-      // 1. GeoJSON
       if (text.startsWith('{') || text.startsWith('[')) {
         try {
           const obj = JSON.parse(text);
@@ -1636,7 +2001,6 @@
         } catch (e) {}
       }
 
-      // 2. KML / GPX XML
       if (text.includes('<')) {
         try {
           const doc = new DOMParser().parseFromString(text, 'text/xml');
@@ -1661,7 +2025,6 @@
         } catch (e) {}
       }
 
-      // 3. WKT POLYGON((lon lat, ...))
       const wktMatch = text.match(/POLYGON\s*\(\(([^)]+)\)\)/i);
       if (wktMatch) {
         const pts = wktMatch[1].split(',').map(pair => {
@@ -1672,44 +2035,42 @@
         if (pts.length >= 3) return [{ name: fallbackName, coords: pts }];
       }
 
-      // 4. Baris DMS / CSV / Teks bebas
       const linePts = text.split(/\r?\n/).map(l => parseDmsCoordinatePair(l)).filter(Boolean);
-      if (linePts.length >= 3) {
-        return [{ name: fallbackName, coords: linePts }];
-      }
+      if (linePts.length >= 3) return [{ name: fallbackName, coords: linePts }];
       return [];
     }
 
     function handlePolygonImport(event) {
-      if (state.currentUser.role !== 'admin') return;
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = async function(e) {
         const parsed = parseUniversalPolygonText(e.target.result, file.name.replace(/\.[^.]+$/, ''));
-        if (parsed.length === 0) {
-          return alert('Tidak ditemukan koordinat polygon valid (minimal 3 titik) dalam file tersebut.');
+        if (parsed.length === 0) return alert('Tidak ditemukan koordinat polygon valid (minimal 3 titik) dalam file tersebut.');
+        for (const p of parsed) {
+          await saveNewPolygon(p.name, p.coords);
         }
-        parsed.forEach(p => saveNewAdminPolygon(p.name, p.coords));
-        focusAdminPolygon(state.polygons[state.polygons.length - 1].id);
-        alert(`Berhasil mengimpor ${parsed.length} polygon & menyinkronkan ke Cloud Admin.`);
+        focusPolygonById(state.polygons[state.polygons.length - 1].id);
+        alert(`Berhasil mengimpor ${parsed.length} polygon.`);
       };
       reader.readAsText(file);
       event.target.value = '';
     }
 
-    function importPolygonFromText() {
-      if (state.currentUser.role !== 'admin') return;
-      const raw = document.getElementById('polygonRawTextInput').value;
-      const name = document.getElementById('polygonNameInput').value.trim() || `Polygon DMS ${state.polygons.length + 1}`;
+    async function importPolygonFromText() {
+      const isAdmin = state.currentUser.role === 'admin';
+      const rawEl = document.getElementById(isAdmin ? 'polygonRawTextInput' : 'userPolygonRawTextInput');
+      const nameEl = document.getElementById(isAdmin ? 'polygonNameInput' : 'userPolygonNameInput');
+      const raw = rawEl ? rawEl.value : '';
+      const name = (nameEl ? nameEl.value.trim() : '') || `Polygon DMS ${state.polygons.length + 1}`;
       const parsed = parseUniversalPolygonText(raw, name);
-      if (parsed.length === 0) {
-        return alert('Format koordinat tidak terbaca. Masukkan minimal 3 baris koordinat DMS / WKT / GeoJSON.');
+      if (parsed.length === 0) return alert('Format koordinat tidak terbaca. Masukkan minimal 3 baris koordinat DMS / WKT / GeoJSON.');
+      for (const p of parsed) {
+        await saveNewPolygon(p.name, p.coords);
       }
-      parsed.forEach(p => saveNewAdminPolygon(p.name, p.coords));
-      document.getElementById('polygonRawTextInput').value = '';
-      document.getElementById('polygonNameInput').value = '';
-      focusAdminPolygon(state.polygons[state.polygons.length - 1].id);
+      if (rawEl) rawEl.value = '';
+      if (nameEl) nameEl.value = '';
+      focusPolygonById(state.polygons[state.polygons.length - 1].id);
     }
 
     function buildPolygonExportContent(polys, fmt) {
@@ -1717,13 +2078,22 @@
         const fc = {
           type: 'FeatureCollection',
           features: polys.map(p => {
+            const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
             const ring = p.coords.map(c => [c[1], c[0]]);
             if (ring.length > 0 && (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1])) {
               ring.push([...ring[0]]);
             }
             return {
               type: 'Feature',
-              properties: { name: p.name, defaultFormat: 'DMS' },
+              properties: {
+                name: p.name,
+                defaultFormat: 'DMS',
+                panjang: dim.lengthStr,
+                lebar: dim.widthStr,
+                luas: dim.areaStr,
+                keliling: dim.perimeterStr,
+                dimensions: dim
+              },
               geometry: { type: 'Polygon', coordinates: [ring] }
             };
           })
@@ -1732,72 +2102,102 @@
       }
       if (fmt === 'kml') {
         const placemarks = polys.map(p => {
+          const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
           const ring = [...p.coords, p.coords[0]].map(c => `${c[1]},${c[0]},0`).join(' ');
-          return `<Placemark><name>${escapeXml(p.name)}</name><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+          return `<Placemark><name>${escapeXml(p.name)}</name><description>${escapeXml(dim.label)}</description><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
         }).join('\n');
-        return {
-          ext: 'kml',
-          mime: 'application/vnd.google-earth.kml+xml',
-          text: `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>${placemarks}</Document></kml>`
-        };
+        return { ext: 'kml', mime: 'application/vnd.google-earth.kml+xml', text: `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>${placemarks}</Document></kml>` };
       }
       if (fmt === 'gpx') {
         const rtes = polys.map(p => {
+          const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
           const pts = [...p.coords, p.coords[0]].map(c => `<rtept lat="${c[0]}" lon="${c[1]}"></rtept>`).join('\n');
-          return `<rte><name>${escapeXml(p.name)}</name>\n${pts}\n</rte>`;
+          return `<rte><name>${escapeXml(p.name)}</name><desc>${escapeXml(dim.label)}</desc>\n${pts}\n</rte>`;
         }).join('\n');
-        return {
-          ext: 'gpx',
-          mime: 'application/gpx+xml',
-          text: `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="BAKOPPAK NAVDAR" xmlns="http://www.topografix.com/GPX/1/1">\n${rtes}\n</gpx>`
-        };
+        return { ext: 'gpx', mime: 'application/gpx+xml', text: `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="BAKOPPAK NAVDAR" xmlns="http://www.topografix.com/GPX/1/1">\n${rtes}\n</gpx>` };
       }
       const wktLines = polys.map(p => {
+        const dim = p.dimensions && p.dimensions.lengthStr ? p.dimensions : computePolygonDimensions(p.coords);
         const ring = [...p.coords, p.coords[0]].map(c => `${c[1]} ${c[0]}`).join(', ');
         const dmsList = p.coords.map(c => { const d = decToDms(c[0], c[1]); return `${d.latStr}, ${d.lonStr}`; }).join(' | ');
-        return `# ${p.name} (DMS: ${dmsList})\nPOLYGON((${ring}))`;
+        return `# ${p.name} | ${dim.label} (DMS: ${dmsList})\nPOLYGON((${ring}))`;
       }).join('\n\n');
       return { ext: 'wkt', mime: 'text/plain', text: wktLines };
     }
 
-    function exportAllPolygons() {
-      if (state.currentUser.role !== 'admin') return;
-      if (state.polygons.length === 0) return alert('Belum ada polygon untuk diekspor.');
-      const fmt = document.getElementById('polygonExportFormat').value;
-      const out = buildPolygonExportContent(state.polygons, fmt);
-      const blob = new Blob([out.text], { type: `${out.mime};charset=utf-8` });
+    function downloadBlobFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `BAKOPPAK-POLYGON_${new Date().toISOString().slice(0, 10)}.${out.ext}`;
+      a.href = url;
+      a.download = sanitizeFilename(filename.replace(/\.[^.]+$/, '')) + '.' + filename.split('.').pop();
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportAllPolygons() {
+      const visiblePolys = state.polygons.filter(canCurrentUserSeePolygon);
+      if (visiblePolys.length === 0) return alert('Belum ada polygon untuk diekspor.');
+      const isAdmin = state.currentUser.role === 'admin';
+      const fmtEl = document.getElementById(isAdmin ? 'polygonExportFormat' : 'userPolygonExportFormat');
+      const fmt = fmtEl ? fmtEl.value : 'geojson';
+      const out = buildPolygonExportContent(visiblePolys, fmt);
+      downloadBlobFile(`BAKOPPAK-POLYGON_${new Date().toISOString().slice(0, 10)}.${out.ext}`, out.text, out.mime);
     }
 
     function exportSinglePolygon(polyId) {
-      if (state.currentUser.role !== 'admin') return;
       const poly = state.polygons.find(p => p.id === polyId);
-      if (!poly) return;
-      const fmt = document.getElementById('polygonExportFormat').value;
+      if (!poly || !canCurrentUserSeePolygon(poly)) return;
+      const isAdmin = state.currentUser.role === 'admin';
+      const fmtEl = document.getElementById(isAdmin ? 'polygonExportFormat' : 'userPolygonExportFormat');
+      const fmt = fmtEl ? fmtEl.value : 'geojson';
       const out = buildPolygonExportContent([poly], fmt);
-      const blob = new Blob([out.text], { type: `${out.mime};charset=utf-8` });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${poly.name.replace(/[^a-zA-Z0-9_-]/g, '_')}.${out.ext}`;
-      a.click();
+      downloadBlobFile(`${poly.name}.${out.ext}`, out.text, out.mime);
     }
 
     async function pushPolygonsToCloud() {
-      if (!state.firebaseUrl || state.currentUser.role !== 'admin') return;
+      if (!state.firebaseUrl || !state.currentUser || isSyncingPolygons) return;
+      isSyncingPolygons = true;
       try {
         const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
-        await fetch(`${cleanUrl}/admin_polygons.json`, {
+        const res = await fetch(`${cleanUrl}/shared_polygons.json`);
+        const remote = res.ok ? await res.json() : [];
+        const remoteArr = Array.isArray(remote) ? remote.filter(Boolean) : [];
+        const mapById = new Map();
+        remoteArr.forEach(p => { if (p && p.id) mapById.set(p.id, p); });
+
+        const myUsername = state.currentUser.username.toLowerCase();
+        const isAdmin = state.currentUser.role === 'admin';
+        for (const [id, item] of mapById.entries()) {
+          const itemOwner = String(item.createdBy || '').toLowerCase();
+          if (state.deletedPolygonIds[id]) {
+            mapById.delete(id);
+            continue;
+          }
+          if ((isAdmin || itemOwner === myUsername) && !state.polygons.some(lp => lp.id === id)) {
+            mapById.delete(id);
+          }
+        }
+        state.polygons.forEach(lp => {
+          if (lp && lp.id && !state.deletedPolygonIds[lp.id]) mapById.set(lp.id, lp);
+        });
+        const merged = Array.from(mapById.values());
+        state.polygons = merged;
+        saveLocal();
+
+        await fetch(`${cleanUrl}/shared_polygons.json`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(state.polygons)
+          body: JSON.stringify(merged)
         });
-      } catch (e) {}
+      } catch (e) {} finally {
+        isSyncingPolygons = false;
+      }
     }
 
-    /* ==================== KEBUGARAN, KESEHATAN & SMARTWATCH ==================== */
+    /* ==================== KEBUGARAN & SMARTWATCH ==================== */
     function initHealthAndSmartwatchUi() {
       const hp = state.healthProfile || {};
       document.getElementById('hTinggi').value = hp.tinggi || '';
@@ -1876,7 +2276,6 @@
       else syncHealthOnlyToCloud();
     }
 
-    // Global callback yang dapat dipanggil langsung oleh APK Android WebView / Capacitor Bridge
     window.onAndroidSmartwatchData = function(payload) {
       try {
         const obj = typeof payload === 'string' ? JSON.parse(payload) : payload;
@@ -1901,9 +2300,7 @@
       return false;
     }
 
-    function requestAndroidSmartwatchSync() {
-      pollAndroidSmartwatchBridge(true);
-    }
+    function requestAndroidSmartwatchSync() { pollAndroidSmartwatchBridge(true); }
 
     async function connectBleHeartRate() {
       if (!navigator.bluetooth) {
@@ -1989,6 +2386,7 @@
       }).join('');
     }
 
+    /* ==================== GPX ==================== */
     function handleGpxImport(event, target) {
       const file = event.target.files[0];
       if (!file) return;
@@ -1997,11 +2395,10 @@
         try {
           const parser = new DOMParser();
           const xmlDoc = parser.parseFromString(e.target.result, 'text/xml');
-          if (xmlDoc.querySelector('parsererror')) {
-            return alert('Format file GPX tidak valid atau rusak.');
-          }
+          if (xmlDoc.querySelector('parsererror')) return alert('Format file GPX tidak valid atau rusak.');
 
           const mapObj = target === 'admin' ? adminMap : userMap;
+          if (!mapObj) return;
           if (target === 'admin' && adminImportedGpxLayer) mapObj.removeLayer(adminImportedGpxLayer);
           if (target === 'user' && userImportedGpxLayer) mapObj.removeLayer(userImportedGpxLayer);
 
@@ -2070,9 +2467,7 @@
             }
           });
 
-          if (allBounds.length === 0) {
-            return alert('File GPX tidak berisi titik koordinat (trkpt/rtept/wpt).');
-          }
+          if (allBounds.length === 0) return alert('File GPX tidak berisi titik koordinat (trkpt/rtept/wpt).');
 
           gpxGroup.addTo(mapObj);
           if (target === 'admin') adminImportedGpxLayer = gpxGroup; else userImportedGpxLayer = gpxGroup;
@@ -2124,7 +2519,6 @@
     function recordGpxPoint(gps) {
       const rec = state.gpxRecorder;
       if (!rec.recording || rec.paused) return;
-
       const pts = rec.points;
       const last = pts[pts.length - 1];
       if (last) {
@@ -2133,14 +2527,7 @@
         if (dist < 0.003 && dtSec < 15) return;
         rec.distanceKm += dist;
       }
-
-      pts.push({
-        lat: gps.lat,
-        lon: gps.lon,
-        ele: gps.alt || 0,
-        time: gps.timestamp || Date.now()
-      });
-
+      pts.push({ lat: gps.lat, lon: gps.lon, ele: gps.alt || 0, time: gps.timestamp || Date.now() });
       saveLocal();
       updateGpxRecorderUi();
     }
@@ -2150,14 +2537,12 @@
       rec.recording = true;
       rec.paused = false;
       rec.lastTickMs = Date.now();
-
       if (state.beaconIntervalMs > 10000) {
         state.beaconIntervalMs = 10000;
         const sel = document.getElementById('beaconIntervalSelect');
         if (sel) sel.value = '10000';
         updateBeaconInterval();
       }
-
       if (state.lastGps) {
         recordGpxPoint(state.lastGps);
         transmitBeacon(state.lastGps);
@@ -2180,14 +2565,7 @@
       if (state.gpxRecorder.points.length > 0) {
         if (!confirm('Hapus seluruh titik rekaman GPX saat ini? Pastikan Anda sudah mengunduh file .gpx jika diperlukan.')) return;
       }
-      state.gpxRecorder = {
-        recording: false,
-        paused: false,
-        elapsedMs: 0,
-        lastTickMs: null,
-        distanceKm: 0,
-        points: []
-      };
+      state.gpxRecorder = { recording: false, paused: false, elapsedMs: 0, lastTickMs: null, distanceKm: 0, points: [] };
       saveLocal();
       updateGpxRecorderUi();
       if (state.currentUser.role === 'user') renderUserOwnMap();
@@ -2210,28 +2588,15 @@
       const btnPause = document.getElementById('btnPauseGpx');
 
       if (rec.recording && !rec.paused) {
-        badge.textContent = '🔴 MEREKAM';
-        badge.className = 'badge badge-sos';
-        topBadge.classList.remove('hidden');
-        btnStart.textContent = '🔴 Sedang Merekam...';
-        btnStart.disabled = true;
-        btnPause.disabled = false;
+        badge.textContent = '🔴 MEREKAM'; badge.className = 'badge badge-sos'; topBadge.classList.remove('hidden');
+        btnStart.textContent = '🔴 Sedang Merekam...'; btnStart.disabled = true; btnPause.disabled = false;
       } else if (rec.recording && rec.paused) {
-        badge.textContent = '⏸️ DIJEDA';
-        badge.className = 'badge badge-admin';
-        topBadge.classList.add('hidden');
-        btnStart.textContent = '▶️ Lanjut Rekam';
-        btnStart.disabled = false;
-        btnPause.disabled = true;
+        badge.textContent = '⏸️ DIJEDA'; badge.className = 'badge badge-admin'; topBadge.classList.add('hidden');
+        btnStart.textContent = '▶️ Lanjut Rekam'; btnStart.disabled = false; btnPause.disabled = true;
       } else {
-        badge.textContent = 'SIAP';
-        badge.className = 'badge badge-offline';
-        topBadge.classList.add('hidden');
-        btnStart.textContent = '▶️ Mulai Rekam GPX';
-        btnStart.disabled = false;
-        btnPause.disabled = true;
+        badge.textContent = 'SIAP'; badge.className = 'badge badge-offline'; topBadge.classList.add('hidden');
+        btnStart.textContent = '▶️ Mulai Rekam GPX'; btnStart.disabled = false; btnPause.disabled = true;
       }
-
       document.getElementById('gpxDistText').textContent = `${rec.distanceKm.toFixed(2)} km`;
       document.getElementById('gpxTimeText').textContent = formatDuration(rec.elapsedMs);
       document.getElementById('gpxPtsText').textContent = `${rec.points.length} titik`;
@@ -2244,46 +2609,23 @@
         const lon = Array.isArray(p) ? p[1] : p.lon;
         const ele = Array.isArray(p) ? (p[2] ?? 0) : (p.ele ?? 0);
         const t = Array.isArray(p) ? (p[3] ? new Date(p[3]).toISOString() : nowIso) : (p.time ? new Date(p.time).toISOString() : nowIso);
-        return `      <trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"><ele>${Number(ele).toFixed(1)}</ele><time>${t}</time></trkpt>`;
+        return `      <trkpt lat="${Number(lat).toFixed(6)}" lon="${Number(lon).toFixed(6)}"><ele>${Number(ele).toFixed(1)}</ele><time>${t}</time></trkpt>`;
       }).join('\n');
 
       return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="BAKOPPAK NAVDAR" xmlns="http://www.topografix.com/GPX/1/1">
-  <metadata>
-    <name>${escapeXml(trackName)}</name>
-    <time>${nowIso}</time>
-  </metadata>
-  <trk>
-    <name>${escapeXml(trackName)}</name>
-    <trkseg>
-${trkpts}
-    </trkseg>
-  </trk>
+  <metadata><name>${escapeXml(trackName)}</name><time>${nowIso}</time></metadata>
+  <trk><name>${escapeXml(trackName)}</name><trkseg>\n${trkpts}\n    </trkseg></trk>
 </gpx>`;
-    }
-
-    function triggerGpxDownload(filename, xmlContent) {
-      const blob = new Blob([xmlContent], { type: 'application/gpx+xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
     }
 
     function downloadMyGpx() {
       const pts = state.gpxRecorder.points;
-      if (!pts || pts.length === 0) {
-        return alert('Belum ada titik rekaman GPX. Tekan "Mulai Rekam GPX" terlebih dahulu.');
-      }
+      if (!pts || pts.length === 0) return alert('Belum ada titik rekaman GPX. Tekan "Mulai Rekam GPX" terlebih dahulu.');
       const u = state.currentUser;
       const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-      const trackName = `BAKOPPAK-NAVDAR_${u.nama}_${u.noAnggota}`;
-      const xml = buildGpxXml(trackName, pts);
-      triggerGpxDownload(`GPX_${u.username}_${stamp}.gpx`, xml);
+      const xml = buildGpxXml(`BAKOPPAK-NAVDAR_${u.nama}_${u.noAnggota}`, pts);
+      downloadBlobFile(`GPX_${u.username}_${stamp}.gpx`, xml, 'application/gpx+xml');
     }
 
     function downloadMemberGpxByAdmin(username) {
@@ -2291,15 +2633,13 @@ ${trkpts}
       const b = state.beacons[key];
       if (!b) return alert('Data anggota tidak ditemukan.');
       const pts = (b.gpxTrack && b.gpxTrack.length > 0) ? b.gpxTrack : (state.trails[key] || []);
-      if (!pts || pts.length === 0) {
-        return alert('Anggota ini belum memiliki rekaman titik jalur GPX.');
-      }
+      if (!pts || pts.length === 0) return alert('Anggota ini belum memiliki rekaman titik jalur GPX.');
       const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-      const trackName = `BAKOPPAK-NAVDAR_${b.nama}_${b.noAnggota}`;
-      const xml = buildGpxXml(trackName, pts);
-      triggerGpxDownload(`GPX_${b.username}_${stamp}.gpx`, xml);
+      const xml = buildGpxXml(`BAKOPPAK-NAVDAR_${b.nama}_${b.noAnggota}`, pts);
+      downloadBlobFile(`GPX_${b.username}_${stamp}.gpx`, xml, 'application/gpx+xml');
     }
 
+    /* ==================== GPS & BEACON ==================== */
     function initBatteryMonitor() {
       if (navigator.getBattery) {
         navigator.getBattery().then(b => {
@@ -2309,7 +2649,7 @@ ${trkpts}
             state.batteryLevel = Math.round(b.level * 100);
             document.getElementById('gpsBatText').textContent = state.batteryLevel + '%';
           });
-        });
+        }).catch(() => {});
       }
     }
 
@@ -2347,18 +2687,10 @@ ${trkpts}
       document.getElementById('gpsAltText').textContent = `${state.lastGps.alt} mdpl`;
       document.getElementById('gpsAccText').textContent = `±${state.lastGps.acc} m`;
 
-      if (state.gpxRecorder.recording && !state.gpxRecorder.paused) {
-        recordGpxPoint(state.lastGps);
-      }
-
+      if (state.gpxRecorder.recording && !state.gpxRecorder.paused) recordGpxPoint(state.lastGps);
       renderWaypointsOnMaps();
-
-      if (state.currentUser.role === 'user') {
-        renderUserOwnMap();
-      }
-      if (state.beaconActive) {
-        transmitBeacon(state.lastGps);
-      }
+      if (state.currentUser.role === 'user') renderUserOwnMap();
+      if (state.beaconActive) transmitBeacon(state.lastGps);
     }
 
     function getCompactGpxTrackForCloud() {
@@ -2382,37 +2714,33 @@ ${trkpts}
       const key = u.username.toLowerCase();
       const rec = state.gpxRecorder;
       const compactGpx = getCompactGpxTrackForCloud();
+      const prevBeacon = state.beacons[key] || {};
+      const lat = (gps && typeof gps.lat === 'number') ? gps.lat : (prevBeacon.lat ?? -7.1312);
+      const lon = (gps && typeof gps.lon === 'number') ? gps.lon : (prevBeacon.lon ?? 110.3456);
+      const alt = (gps && typeof gps.alt === 'number') ? gps.alt : (prevBeacon.alt ?? 0);
+      const acc = (gps && typeof gps.acc === 'number') ? gps.acc : (prevBeacon.acc ?? 0);
+      const dms = decToDms(lat, lon);
+      const nowMs = Date.now();
 
       const payload = {
-        username: u.username,
-        noAnggota: u.noAnggota,
-        nama: u.nama,
-        divisi: u.divisi,
-        golDarah: u.golDarah,
-        noWa: u.noWa,
-        alamat: u.alamat,
-        jenisKelamin: u.jenisKelamin,
-        role: u.role,
-        lat: gps.lat,
-        lon: gps.lon,
-        alt: gps.alt,
-        acc: gps.acc,
-        battery: state.batteryLevel,
-        sos: state.sosActive,
+        username: u.username, noAnggota: u.noAnggota, nama: u.nama, divisi: u.divisi,
+        golDarah: u.golDarah, noWa: u.noWa, alamat: u.alamat, jenisKelamin: u.jenisKelamin,
+        role: u.role, lat, lon, alt, acc,
+        dmsLat: dms.latStr, dmsLon: dms.lonStr,
+        battery: state.batteryLevel, sos: state.sosActive,
+        sosTriggeredAt: state.sosActive ? (prevBeacon.sosTriggeredAt || nowMs) : null,
         gpxRecording: Boolean(rec.recording && !rec.paused),
         gpxDistanceKm: Number(rec.distanceKm.toFixed(2)),
-        gpxPointsCount: rec.points.length,
-        gpxTrack: compactGpx,
-        healthProfile: state.healthProfile,
-        smartwatch: state.smartwatch,
-        updatedAt: Date.now()
+        gpxPointsCount: rec.points.length, gpxTrack: compactGpx,
+        healthProfile: state.healthProfile, smartwatch: state.smartwatch,
+        updatedAt: nowMs
       };
 
       state.beacons[key] = payload;
       if (!state.trails[key]) state.trails[key] = [];
       const lastPt = state.trails[key][state.trails[key].length - 1];
-      if (!lastPt || Math.abs(lastPt[0] - gps.lat) > 0.00004 || Math.abs(lastPt[1] - gps.lon) > 0.00004) {
-        state.trails[key].push([gps.lat, gps.lon]);
+      if (!lastPt || Math.abs(lastPt[0] - lat) > 0.00004 || Math.abs(lastPt[1] - lon) > 0.00004) {
+        state.trails[key].push([lat, lon]);
         if (state.trails[key].length > 200) state.trails[key].shift();
       }
       saveLocal();
@@ -2446,10 +2774,42 @@ ${trkpts}
 
     function updateBeaconInterval() {
       state.beaconIntervalMs = Number(document.getElementById('beaconIntervalSelect').value);
+      saveLocal();
       clearInterval(beaconTimer);
       beaconTimer = setInterval(() => {
         if (state.beaconActive && state.lastGps) transmitBeacon(state.lastGps);
       }, state.beaconIntervalMs);
+    }
+
+    function playSosBeepIfNeeded(sosList) {
+      if (!sosList || sosList.length === 0) {
+        lastSosAlertKey = '';
+        return;
+      }
+      const key = sosList.map(b => `${b.username}:${b.sosTriggeredAt || b.updatedAt}`).sort().join('|');
+      if (key === lastSosAlertKey) return;
+      lastSosAlertKey = key;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 880;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close().catch(() => {}); }, 450);
+      } catch (_) {}
+    }
+
+    function focusFirstActiveSos() {
+      const sosBeacon = Object.values(state.beacons || {}).find(b => b && b.sos);
+      if (sosBeacon && adminMap) {
+        focusMemberBeacon(sosBeacon);
+      }
     }
 
     function renderAdminBeacons() {
@@ -2459,6 +2819,20 @@ ${trkpts}
       const divFilter = document.getElementById('filterDivisiMap').value;
       const statFilter = document.getElementById('filterStatusMap').value;
       const allBeacons = Object.values(state.beacons || {}).filter(Boolean);
+      const activeSosList = allBeacons.filter(b => b.sos);
+
+      const sosBanner = document.getElementById('adminSosAlertBanner');
+      if (sosBanner) {
+        if (activeSosList.length > 0) {
+          const lead = activeSosList[0];
+          const dmsLead = decToDms(lead.lat, lead.lon);
+          sosBanner.classList.remove('hidden');
+          sosBanner.innerHTML = `🚨 <span>SOS DARURAT (${activeSosList.length}): <strong>${escapeHtml(lead.nama)}</strong> • ${escapeHtml(dmsLead.latStr)}, ${escapeHtml(dmsLead.lonStr)}</span>`;
+        } else {
+          sosBanner.classList.add('hidden');
+        }
+      }
+      playSosBeepIfNeeded(activeSosList);
 
       const divSet = new Set(state.users.map(u => u.divisi).filter(Boolean));
       const divSelect = document.getElementById('filterDivisiMap');
@@ -2482,9 +2856,7 @@ ${trkpts}
       const rosterEl = document.getElementById('beaconRosterList');
 
       if (filtered.length === 0) {
-        rosterEl.innerHTML = `<div style="font-size:12px; color:var(--muted); text-align:center; padding:20px;">
-          Belum ada pancaran Live Beacon sesuai filter. Pastikan HP anggota menyalakan GPS &amp; terhubung ke Firebase Cloud.
-        </div>`;
+        rosterEl.innerHTML = `<div style="font-size:12px; color:var(--muted); text-align:center; padding:20px;">Belum ada pancaran Live Beacon sesuai filter.</div>`;
         return;
       }
 
@@ -2504,16 +2876,12 @@ ${trkpts}
             <strong>${escapeHtml(b.nama)} <small style="color:var(--muted);">(${escapeHtml(b.noAnggota)})</small></strong>
             <div style="display:flex; gap:4px;">
               ${b.gpxRecording ? '<span class="badge badge-rec">🔴 MEREKAM GPX</span>' : ''}
-              ${b.sos ? '<span class="badge badge-sos">SOS DARURAT</span>' :
-                (isOnline ? '<span class="badge badge-online">ONLINE</span>' : '<span class="badge badge-offline">LAST SEEN</span>')}
+              ${b.sos ? '<span class="badge badge-sos">SOS DARURAT</span>' : (isOnline ? '<span class="badge badge-online">ONLINE</span>' : '<span class="badge badge-offline">LAST SEEN</span>')}
             </div>
           </div>
-          <div style="font-size:11px; color:var(--muted); margin-top:4px;">
-            Divisi: <strong>${escapeHtml(b.divisi)}</strong> • Gol. Darah: <strong style="color:var(--amber);">${escapeHtml(b.golDarah)}</strong>
-          </div>
-          <div style="font-size:11px; color:var(--muted); margin-top:2px;">
-            Elevasi: ${Number(b.alt || 0)} mdpl • Update: ${escapeHtml(timeStr)} ${b.battery != null ? '• 🔋' + Number(b.battery) + '%' : ''}
-          </div>
+          <div style="font-size:11px; color:var(--muted); margin-top:4px;">Divisi: <strong>${escapeHtml(b.divisi)}</strong> • Gol. Darah: <strong style="color:var(--amber);">${escapeHtml(b.golDarah)}</strong></div>
+          ${b.sos ? `<div style="font-size:11px; color:#fca5a5; font-weight:700; margin-top:2px;">🚨 Lokasi SOS: ${escapeHtml(dms.latStr)} | ${escapeHtml(dms.lonStr)}</div>` : ''}
+          <div style="font-size:11px; color:var(--muted); margin-top:2px;">Elevasi: ${Number(b.alt || 0)} mdpl • Update: ${escapeHtml(timeStr)} ${b.battery != null ? '• 🔋' + Number(b.battery) + '%' : ''}</div>
           ${(sw.heartRate || hp.statusFit) ? `<div style="font-size:11px; color:var(--info); margin-top:2px;">❤️ ${escapeHtml(hp.statusFit || 'Prima')}${sw.heartRate ? ' • ⌚ ' + Number(sw.heartRate) + ' bpm' : ''}${sw.spo2 ? ' • SpO2 ' + Number(sw.spo2) + '%' : ''}</div>` : ''}
           ${(b.gpxRecording || hasGpxTrack) ? `<div style="font-size:11px; color:#fdba74; margin-top:3px;">〰️ Jejak GPX: <strong>${Number(b.gpxDistanceKm || 0)} km</strong> (${Number(b.gpxPointsCount || b.gpxTrack.length)} titik)</div>` : ''}
         `;
@@ -2521,17 +2889,24 @@ ${trkpts}
         rosterEl.appendChild(item);
 
         const color = b.sos ? '#ef4444' : (b.gpxRecording ? '#f97316' : (isOnline ? '#4ade80' : '#94a3b8'));
-        const marker = L.circleMarker([b.lat, b.lon], {
-          radius: b.sos ? 11 : 8,
-          fillColor: color,
-          color: '#ffffff',
-          weight: 2,
-          fillOpacity: 0.95
-        }).addTo(adminLayerGroup);
+        const marker = b.sos
+          ? L.marker([b.lat, b.lon], {
+              icon: L.divIcon({
+                className: '',
+                html: '<div class="sos-marker-wrap">SOS</div>',
+                iconSize: [28, 28],
+                iconAnchor: [14, 14]
+              }),
+              zIndexOffset: 1000
+            }).addTo(adminLayerGroup)
+          : L.circleMarker([b.lat, b.lon], {
+              radius: 8, fillColor: color, color: '#ffffff', weight: 2, fillOpacity: 0.95
+            }).addTo(adminLayerGroup);
 
-        marker.bindTooltip(`${escapeHtml(b.nama)} (${escapeHtml(b.divisi)})${b.gpxRecording ? ' [GPX]' : ''}${b.sos ? ' [SOS!]' : ''}`, { permanent: true, direction: 'top', offset: [0, -8] });
+        marker.bindTooltip(`${escapeHtml(b.nama)} (${escapeHtml(b.divisi)})${b.gpxRecording ? ' [GPX]' : ''}${b.sos ? ' [🚨 SOS DARURAT!]' : ''}`, { permanent: true, direction: 'top', offset: [0, -10] });
         marker.bindPopup(`
           <div style="color:#111; font-size:12px; min-width:215px;">
+            ${b.sos ? '<div style="background:#dc2626;color:#fff;padding:3px 6px;border-radius:4px;font-weight:700;margin-bottom:4px;">🚨 PERINGATAN DARURAT SOS</div>' : ''}
             <strong>${escapeHtml(b.nama)} (${escapeHtml(b.noAnggota)})</strong><br/>
             Divisi: ${escapeHtml(b.divisi)} | Gol. Darah: <b>${escapeHtml(b.golDarah)}</b><br/>
             DMS: ${escapeHtml(dms.latStr)}, ${escapeHtml(dms.lonStr)}<br/>
@@ -2545,13 +2920,10 @@ ${trkpts}
 
         if (state.showTrails) {
           if (hasGpxTrack) {
-            const gpxLatLngs = b.gpxTrack.map(p => [p[0], p[1]]);
-            L.polyline(gpxLatLngs, { color: b.sos ? '#ef4444' : '#f97316', weight: 4, opacity: 0.9 }).addTo(adminLayerGroup);
+            L.polyline(b.gpxTrack.map(p => [p[0], p[1]]), { color: b.sos ? '#ef4444' : '#f97316', weight: 4, opacity: 0.9 }).addTo(adminLayerGroup);
           } else {
             const trail = state.trails[b.username.toLowerCase()];
-            if (trail && trail.length > 1) {
-              L.polyline(trail, { color: color, weight: 2.5, opacity: 0.75 }).addTo(adminLayerGroup);
-            }
+            if (trail && trail.length > 1) L.polyline(trail, { color, weight: 2.5, opacity: 0.75 }).addTo(adminLayerGroup);
           }
         }
       });
@@ -2574,7 +2946,7 @@ ${trkpts}
       card.classList.remove('hidden');
       card.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="color:var(--accent); font-size:13px;">🪪 PROFIL DARURAT: ${escapeHtml(b.nama)}</strong>
+          <strong style="color:${b.sos ? '#fca5a5' : 'var(--accent)'}; font-size:13px;">${b.sos ? '🚨 SOS DARURAT:' : '🪪 PROFIL DARURAT:'} ${escapeHtml(b.nama)}</strong>
           <button class="btn-sm" onclick="document.getElementById('selectedMemberCard').classList.add('hidden')">✕</button>
         </div>
         <div style="font-size:11px; line-height:1.55;">
@@ -2614,8 +2986,7 @@ ${trkpts}
 
       const gpxPts = state.gpxRecorder.points || [];
       if (gpxPts.length > 1) {
-        const latlngs = gpxPts.map(p => [p.lat, p.lon]);
-        L.polyline(latlngs, { color: '#f97316', weight: 4, opacity: 0.9 }).addTo(userLayerGroup);
+        L.polyline(gpxPts.map(p => [p.lat, p.lon]), { color: '#f97316', weight: 4, opacity: 0.9 }).addTo(userLayerGroup);
       }
 
       if (!state.lastGps) return;
@@ -2638,23 +3009,24 @@ ${trkpts}
     }
 
     function startSosHold() {
-      sosHoldTimer = setTimeout(() => {
+      sosHoldTimer = setTimeout(async () => {
         state.sosActive = true;
         document.getElementById('cancelSosBtn').classList.remove('hidden');
         if (navigator.vibrate) navigator.vibrate([400, 150, 400]);
-        if (state.lastGps) transmitBeacon(state.lastGps);
+        renderUserOwnMap();
+        await transmitBeacon(state.lastGps);
+        if (state.firebaseUrl) await pullFromCloud(false);
         alert('🚨 SINYAL DARURAT SOS TERKIRIM KE ADMINISTRATOR POSKO!');
       }, 2000);
     }
 
-    function cancelSosHold() {
-      clearTimeout(sosHoldTimer);
-    }
+    function cancelSosHold() { clearTimeout(sosHoldTimer); }
 
-    function clearMySos() {
+    async function clearMySos() {
       state.sosActive = false;
       document.getElementById('cancelSosBtn').classList.add('hidden');
-      if (state.lastGps) transmitBeacon(state.lastGps);
+      renderUserOwnMap();
+      await transmitBeacon(state.lastGps);
     }
 
     function shareCoordViaWa() {
@@ -2664,7 +3036,7 @@ ${trkpts}
       const dms = decToDms(lat, lon);
       const utm = latLonToUtm(lat, lon);
       const msg = `*BEACON DARURAT BAKOPPAK NAVDAR*\nNama: ${u.nama} (${u.noAnggota})\nDivisi: ${u.divisi} | Gol. Darah: ${u.golDarah}\nStatus: ${state.sosActive ? 'SOS DARURAT' : 'Laporan Posisi'}\nDMS: ${dms.latStr}, ${dms.lonStr}\nDesimal: ${lat.toFixed(6)}, ${lon.toFixed(6)}\nUTM: ${utm.zone} ${utm.easting}mE ${utm.northing}mN\nElevasi: ${alt} mdpl\nPeta: https://maps.google.com/?q=${lat},${lon}`;
-      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
     }
 
     async function toggleWakeLock() {
@@ -2675,12 +3047,13 @@ ${trkpts}
           btn.textContent = '🔆 Jaga Layar Tetap Menyala: ON';
         } catch (e) {}
       } else if (wakeLock) {
-        wakeLock.release();
+        try { await wakeLock.release(); } catch (_) {}
         wakeLock = null;
         btn.textContent = '🔆 Jaga Layar Tetap Menyala: OFF';
       }
     }
 
+    /* ==================== KELOLA ANGGOTA ==================== */
     document.getElementById('memberForm').addEventListener('submit', function(e) {
       e.preventDefault();
       if (state.currentUser.role !== 'admin') return;
@@ -2766,19 +3139,35 @@ ${trkpts}
       document.getElementById('memberFormTitle').textContent = '✏️ Edit Data: ' + u.nama;
     }
 
-    function deleteMember(username) {
+    async function deleteMember(username) {
       const target = state.users.find(u => u.username.toLowerCase() === username.toLowerCase());
       const adminCount = state.users.filter(u => u.role === 'admin').length;
-      if (target && target.role === 'admin' && adminCount <= 1) {
-        return alert('Minimal harus ada 1 akun Administrator aktif.');
-      }
+      if (target && target.role === 'admin' && adminCount <= 1) return alert('Minimal harus ada 1 akun Administrator aktif.');
       if (!confirm(`Hapus anggota "${username}" dari sistem?`)) return;
-      state.users = state.users.filter(u => u.username.toLowerCase() !== username.toLowerCase());
-      delete state.beacons[username.toLowerCase()];
+
+      const key = username.toLowerCase();
+      state.users = state.users.filter(u => u.username.toLowerCase() !== key);
+      delete state.beacons[key];
+      delete state.trails[key];
+      state.polygons.forEach(p => {
+        if (String(p.createdBy || '').toLowerCase() === key) state.deletedPolygonIds[p.id] = Date.now();
+      });
+      state.polygons = state.polygons.filter(p => String(p.createdBy || '').toLowerCase() !== key);
+
       saveLocal();
       renderMembersTable();
       renderAdminBeacons();
-      if (state.firebaseUrl) pushAllUsersToCloud();
+      renderAdminHealthMonitor();
+      renderPolygonsUi();
+
+      if (state.firebaseUrl) {
+        try {
+          const cleanUrl = state.firebaseUrl.replace(/\/$/, '');
+          await fetch(`${cleanUrl}/beacons/${encodeURIComponent(key)}.json`, { method: 'DELETE' });
+        } catch (e) {}
+        await pushAllUsersToCloud();
+        await pushPolygonsToCloud();
+      }
     }
 
     function resetMemberForm() {
@@ -2790,11 +3179,7 @@ ${trkpts}
     function exportMembersCsv() {
       const headers = ['username', 'noAnggota', 'nama', 'golDarah', 'jenisKelamin', 'noWa', 'divisi', 'alamat', 'role', 'aktif'];
       const rows = state.users.map(u => headers.map(h => `"${String(u[h] ?? '').replace(/"/g, '""')}"`).join(','));
-      const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'anggota-bakoppak-navdar.csv';
-      a.click();
+      downloadBlobFile('anggota-bakoppak-navdar.csv', [headers.join(','), ...rows].join('\n'), 'text/csv');
     }
 
     function importMembersCsv(event) {
@@ -2821,8 +3206,10 @@ ${trkpts}
         alert('Impor CSV selesai!');
       };
       reader.readAsText(file);
+      event.target.value = '';
     }
 
+    /* ==================== CLOUD SYNC ==================== */
     function setCloudBadge(ok) {
       const el = document.getElementById('cloudStatusBadge');
       el.textContent = ok ? 'CLOUD ONLINE' : 'LOKAL / OFFLINE';
@@ -2834,7 +3221,7 @@ ${trkpts}
       state.firebaseUrl = url;
       localStorage.setItem('bakoppak_firebase_url', url);
       await pushAllUsersToCloud();
-      if (state.currentUser && state.currentUser.role === 'admin') await pushPolygonsToCloud();
+      await pushPolygonsToCloud();
       await pullFromCloud(true);
       clearInterval(syncTimer);
       syncTimer = setInterval(() => pullFromCloud(false), 8000);
@@ -2865,11 +3252,12 @@ ${trkpts}
         const isAdmin = state.currentUser && state.currentUser.role === 'admin';
         const reqs = [
           fetch(`${cleanUrl}/users.json`),
-          fetch(`${cleanUrl}/beacons.json`)
+          fetch(`${cleanUrl}/beacons.json`),
+          fetch(`${cleanUrl}/shared_polygons.json`)
         ];
         if (isAdmin) reqs.push(fetch(`${cleanUrl}/admin_polygons.json`));
 
-        const [uRes, bRes, pRes] = await Promise.all(reqs);
+        const [uRes, bRes, spRes, pRes] = await Promise.all(reqs);
         if (!uRes.ok || !bRes.ok) throw new Error('HTTP error');
 
         const usersData = await uRes.json();
@@ -2881,9 +3269,7 @@ ${trkpts}
         if (beaconsData && typeof beaconsData === 'object') {
           state.beacons = beaconsData;
           const activeKeys = new Set(Object.keys(beaconsData));
-          Object.keys(state.trails).forEach(k => {
-            if (!activeKeys.has(k)) delete state.trails[k];
-          });
+          Object.keys(state.trails).forEach(k => { if (!activeKeys.has(k)) delete state.trails[k]; });
           Object.values(beaconsData).forEach(b => {
             if (!b || !b.username) return;
             const k = b.username.toLowerCase();
@@ -2898,19 +3284,39 @@ ${trkpts}
           state.trails = {};
         }
 
+        const incomingPolys = [];
+        if (spRes && spRes.ok) {
+          const sharedPolyData = await spRes.json();
+          if (Array.isArray(sharedPolyData)) incomingPolys.push(...sharedPolyData.filter(Boolean));
+        }
         if (isAdmin && pRes && pRes.ok) {
           const polyData = await pRes.json();
-          if (Array.isArray(polyData)) {
-            state.polygons = polyData.filter(Boolean);
-          }
+          if (Array.isArray(polyData)) incomingPolys.push(...polyData.filter(Boolean));
+        }
+
+        if (incomingPolys.length > 0 && !isSyncingPolygons) {
+          const mergedPolyMap = new Map();
+          state.polygons.forEach(p => {
+            if (p && p.id && !state.deletedPolygonIds[p.id]) mergedPolyMap.set(p.id, p);
+          });
+          incomingPolys.forEach(p => {
+            if (!p || !p.id) return;
+            const deletedAt = state.deletedPolygonIds[p.id] || 0;
+            if (deletedAt && deletedAt >= (p.updatedAt || 0)) return;
+            const prev = mergedPolyMap.get(p.id);
+            if (!prev || (p.updatedAt || 0) >= (prev.updatedAt || 0)) {
+              mergedPolyMap.set(p.id, p);
+            }
+          });
+          state.polygons = Array.from(mergedPolyMap.values());
         }
 
         saveLocal();
         setCloudBadge(true);
+        if (state.currentUser) renderPolygonsUi();
         if (isAdmin) {
           renderAdminBeacons();
           renderMembersTable();
-          renderAdminPolygons();
           renderAdminHealthMonitor();
         }
         if (showAlert) {
@@ -2923,10 +3329,9 @@ ${trkpts}
       }
     }
 
-    function manualSyncNow() {
-      pullFromCloud(true);
-    }
+    function manualSyncNow() { pullFromCloud(true); }
 
+    /* ==================== KONVERSI KOORDINAT & RESECTION ==================== */
     function decToDms(lat, lon) {
       function fmt(val, posChar, negChar) {
         const dir = val < 0 ? negChar : posChar;
@@ -3005,6 +3410,7 @@ ${trkpts}
       const isAdmin = state.currentUser.role === 'admin';
       switchTab(isAdmin ? 'tabAdminMap' : 'tabUserMap');
       const mapObj = isAdmin ? adminMap : userMap;
+      if (!mapObj) return;
       setTimeout(() => {
         mapObj.setView([pt.lat, pt.lon], 16);
         L.marker([pt.lat, pt.lon]).addTo(mapObj)
@@ -3037,36 +3443,100 @@ ${trkpts}
     }
 
     function enableCompassSensor() {
+      if (compassSensorBound) return;
+      const getScreenAngle = () => {
+        if (window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number') {
+          return window.screen.orientation.angle;
+        }
+        return typeof window.orientation === 'number' ? window.orientation : 0;
+      };
+
       const handler = (e) => {
-        const heading = e.webkitCompassHeading || (360 - (e.alpha || 0));
-        const deg = Math.round(heading) % 360;
+        let rawHeading = null;
+        if (typeof e.webkitCompassHeading === 'number' && !isNaN(e.webkitCompassHeading)) {
+          rawHeading = e.webkitCompassHeading;
+        } else if (typeof e.alpha === 'number' && !isNaN(e.alpha)) {
+          rawHeading = (360 - e.alpha + getScreenAngle()) % 360;
+        }
+        if (rawHeading === null) return;
+        rawHeading = ((rawHeading % 360) + 360) % 360;
+
+        if (smoothedHeadingDeg === null) {
+          smoothedHeadingDeg = rawHeading;
+        } else {
+          const diff = ((rawHeading - smoothedHeadingDeg + 540) % 360) - 180;
+          if (Math.abs(diff) < 0.35) return;
+          smoothedHeadingDeg = ((smoothedHeadingDeg + diff * 0.25) % 360 + 360) % 360;
+        }
+
+        const deg = Math.round(smoothedHeadingDeg) % 360;
         const back = (deg + 180) % 360;
         const dirFull = getIndonesianDirectionName(deg);
-        state.lastHeadingDeg = deg;
-        document.getElementById('compassNeedle').style.transform = `rotate(${-deg}deg)`;
+        state.lastHeadingDeg = smoothedHeadingDeg;
+
+        needleContinuousDeg = stepContinuousAngle(needleContinuousDeg, -smoothedHeadingDeg);
+        document.getElementById('compassNeedle').style.transform = `rotate(${needleContinuousDeg.toFixed(2)}deg)`;
         document.getElementById('headingDegText').textContent = `${deg}°`;
         document.getElementById('headingCardinalFullText').textContent = `Menunjuk ke: ${dirFull}`;
         document.getElementById('backAzimuthText').textContent = `${back}° (${getIndonesianDirectionName(back)})`;
         updateWaypointNavigationTelemetry();
       };
+
+      const bindListeners = () => {
+        if (compassSensorBound) return;
+        compassSensorBound = true;
+        if ('ondeviceorientationabsolute' in window) {
+          window.addEventListener('deviceorientationabsolute', handler, true);
+        } else {
+          window.addEventListener('deviceorientation', handler, true);
+        }
+      };
+
       if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
         DeviceOrientationEvent.requestPermission().then(res => {
-          if (res === 'granted') window.addEventListener('deviceorientation', handler, true);
-        });
+          if (res === 'granted') bindListeners();
+        }).catch(() => bindListeners());
       } else {
-        window.addEventListener('deviceorientationabsolute', handler, true);
-        window.addEventListener('deviceorientation', handler, true);
+        bindListeners();
       }
     }
 
-    function toggleNightMode() {
-      document.body.classList.toggle('night-mode');
-    }
+    function toggleNightMode() { document.body.classList.toggle('night-mode'); }
 
     function copyText(elId) {
-      const txt = document.getElementById(elId).textContent;
-      navigator.clipboard.writeText(txt);
-      alert('Disalin: ' + txt);
+      const el = document.getElementById(elId);
+      const txt = el ? (el.textContent || '').trim() : '';
+      if (!txt || txt === '-') return alert('Tidak ada teks untuk disalin.');
+
+      const fallbackCopy = (text) => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return ok;
+        } catch (e) {
+          return false;
+        }
+      };
+
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(txt)
+          .then(() => alert('Disalin: ' + txt))
+          .catch(() => {
+            if (fallbackCopy(txt)) alert('Disalin: ' + txt);
+            else alert('Gagal menyalin otomatis di WebView. Salin manual: ' + txt);
+          });
+      } else if (fallbackCopy(txt)) {
+        alert('Disalin: ' + txt);
+      } else {
+        alert('Gagal menyalin otomatis di WebView. Salin manual: ' + txt);
+      }
     }
 
     if (state.currentUser) {
