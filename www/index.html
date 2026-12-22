@@ -266,6 +266,99 @@
       user-select: none;
     }
     body.night-mode .leaflet-tile-pane { filter: sepia(100%) hue-rotate(315deg) saturate(450%) brightness(55%) contrast(130%); }
+
+    /* ==================== MODUL CUACA LENGKAP (TAMBAHAN) ==================== */
+    .wx-alert-banner {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid var(--danger);
+      color: #fca5a5;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .wx-hero-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .wx-main-cloud {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: #0b100c;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .wx-cloud-svg {
+      width: 72px;
+      height: 72px;
+      flex-shrink: 0;
+    }
+    .wx-temp-big {
+      font-size: 32px;
+      font-weight: 800;
+      font-family: 'Consolas', monospace;
+      color: var(--accent);
+      line-height: 1.05;
+    }
+    .wx-metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 8px;
+    }
+    .wx-scroll-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+    }
+    .wx-hour-card {
+      flex: 0 0 116px;
+      background: #0b100c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 8px;
+      text-align: center;
+      font-size: 11px;
+    }
+    .wx-hour-card .wx-mini-svg {
+      width: 40px;
+      height: 40px;
+      margin: 4px auto;
+      display: block;
+    }
+    .wx-daily-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .wx-day-row {
+      display: grid;
+      grid-template-columns: minmax(110px, 1.1fr) 46px minmax(90px, 1fr) minmax(95px, 1fr) minmax(110px, 1.1fr) minmax(115px, 1.2fr);
+      gap: 8px;
+      align-items: center;
+      background: #0b100c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+    }
+    @media (max-width: 768px) {
+      .wx-day-row {
+        grid-template-columns: 1fr 42px 1fr;
+      }
+    }
+    .wx-mini-svg {
+      width: 34px;
+      height: 34px;
+    }
   </style>
 </head>
 <body>
@@ -693,6 +786,61 @@
           </div>
           <button class="btn-primary" style="width:100%;" onclick="calculateResection()">Hitung Posisi Saya</button>
           <div id="resectionResult" class="coord-box" style="margin-top:10px;">Hasil titik posisi akan tampil di sini</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB PRAKIRAAN CUACA LENGKAP (TAMBAHAN) -->
+    <section id="tabWeather" class="section hidden">
+      <div class="card" style="margin-bottom:14px;">
+        <h3>
+          <span>⛅ Prakiraan Cuaca Lapangan Lengkap (Per Jam &amp; Per Hari)</span>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <span id="wxSourceBadge" class="badge badge-offline">MENUNGGU</span>
+            <button class="btn-sm btn-primary" onclick="refreshWeatherNow(true)">🔄 Perbarui Cuaca</button>
+          </div>
+        </h3>
+        <p style="font-size:11px; color:var(--muted); margin-bottom:10px;">
+          Mengikuti koordinat GPS/posisi terakhir Anda. Menyimpan salinan terakhir di perangkat saat offline di lembah / <em>blank spot</em>.
+        </p>
+
+        <div id="wxAlertBanner" class="wx-alert-banner hidden"></div>
+
+        <div class="wx-hero-grid">
+          <div class="wx-main-cloud">
+            <div id="wxHeroIcon"></div>
+            <div>
+              <div class="wx-temp-big" id="wxTempNow">--°C</div>
+              <div style="font-size:13px; font-weight:700;" id="wxDescNow">Memuat prakiraan...</div>
+              <div style="font-size:11px; color:var(--muted); margin-top:2px;" id="wxLocMeta">Lokasi: -</div>
+              <div style="font-size:11px; color:var(--info); margin-top:2px;" id="wxFeelsMeta">Terasa: --°C • Embun: --°C</div>
+            </div>
+          </div>
+
+          <div class="wx-metrics-grid">
+            <div class="stat-tile"><small>TEKANAN UDARA</small><strong id="wxPressureNow">-- hPa</strong></div>
+            <div class="stat-tile"><small>TREN TEKANAN</small><strong id="wxPressureTrend">-</strong></div>
+            <div class="stat-tile"><small>KELEMBAPAN</small><strong id="wxHumidityNow">-- %</strong></div>
+            <div class="stat-tile"><small>TUTUPAN AWAN</small><strong id="wxCloudCoverNow">-- %</strong></div>
+            <div class="stat-tile"><small>ANGIN &amp; GUST</small><strong id="wxWindNow">-- km/j</strong></div>
+            <div class="stat-tile"><small>JARAK PANDANG</small><strong id="wxVisNow">-- km</strong></div>
+            <div class="stat-tile"><small>INDEKS UV</small><strong id="wxUvNow">-</strong></div>
+            <div class="stat-tile"><small>TERBIT / TERBENAM</small><strong id="wxSunTimes">--:-- / --:--</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <h3>🕒 Prakiraan Per Jam (24 Jam Ke Depan)</h3>
+        <div id="wxHourlyRow" class="wx-scroll-row">
+          <div style="font-size:12px; color:var(--muted);">Belum ada data prakiraan per jam.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>📅 Prakiraan Per Hari (7 Hari Ke Depan)</h3>
+        <div id="wxDailyList" class="wx-daily-list">
+          <div style="font-size:12px; color:var(--muted);">Belum ada data prakiraan harian.</div>
         </div>
       </div>
     </section>
@@ -1231,9 +1379,11 @@
     window.addEventListener('online', () => {
       updateOfflineStatusBanners();
       if (state.currentUser && state.firebaseUrl) pullFromCloud(false);
+      if (state.currentUser) refreshWeatherNow(false);
     });
     window.addEventListener('offline', () => {
       updateOfflineStatusBanners();
+      renderWeatherFromCacheOrState(true);
     });
 
     function trimGpxPointsIfNeeded() {
@@ -1317,6 +1467,7 @@
       clearInterval(syncTimer);
       clearInterval(gpxClockTimer);
       clearInterval(smartwatchPollTimer);
+      stopWeatherAutoRefresh();
       state.currentUser = null;
       localStorage.removeItem('bakoppak_session');
       document.getElementById('appContainer').classList.add('hidden');
@@ -1347,6 +1498,7 @@
       startGpsTracking();
       updateGpxRecorderUi();
       renderWaypointsList();
+      initWeatherModule();
 
       if (state.lastGps) {
         const { lat, lon, alt = 0, acc = 0 } = state.lastGps;
@@ -1410,12 +1562,14 @@
         { id: 'tabAdminUsers', label: '👥 Kelola Anggota & Admin' },
         { id: 'tabNavDms', label: '🧭 GPS, GPX & Konverter DMS' },
         { id: 'tabTactical', label: '📐 Kompas & Resection' },
+        { id: 'tabWeather', label: '⛅ Cuaca Lengkap' },
         { id: 'tabHealthWatch', label: '❤️ Kebugaran & Smartwatch' },
         { id: 'tabAdminSync', label: '☁️ Server Cloud' }
       ] : [
         { id: 'tabUserMap', label: '📍 Peta Saya & Rekam GPX' },
         { id: 'tabNavDms', label: '🧭 GPS, GPX & Konverter DMS' },
         { id: 'tabTactical', label: '📐 Kompas & Resection' },
+        { id: 'tabWeather', label: '⛅ Cuaca Lengkap' },
         { id: 'tabHealthWatch', label: '❤️ Kebugaran & Smartwatch' }
       ];
 
@@ -1428,7 +1582,7 @@
       if (state.currentUser.role !== 'admin' && (tabId === 'tabAdminMap' || tabId === 'tabAdminUsers' || tabId === 'tabAdminSync')) {
         return;
       }
-      ['tabAdminMap', 'tabUserMap', 'tabNavDms', 'tabTactical', 'tabHealthWatch', 'tabAdminUsers', 'tabAdminSync'].forEach(id => {
+      ['tabAdminMap', 'tabUserMap', 'tabNavDms', 'tabTactical', 'tabWeather', 'tabHealthWatch', 'tabAdminUsers', 'tabAdminSync'].forEach(id => {
         document.getElementById(id).classList.add('hidden');
       });
       document.getElementById(tabId).classList.remove('hidden');
@@ -1437,6 +1591,7 @@
       });
       if (tabId === 'tabAdminMap' && adminMap) setTimeout(() => { adminMap.invalidateSize(); renderWaypointsOnMaps(); renderPolygonsUi(); }, 100);
       if (tabId === 'tabUserMap' && userMap) setTimeout(() => { userMap.invalidateSize(); renderWaypointsOnMaps(); renderPolygonsUi(); }, 100);
+      if (tabId === 'tabWeather') refreshWeatherNow(false);
       if (tabId === 'tabHealthWatch' && state.currentUser.role === 'admin') renderAdminHealthMonitor();
     }
 
@@ -2949,6 +3104,7 @@
       renderWaypointsOnMaps();
       if (state.currentUser.role === 'user') renderUserOwnMap();
       if (state.beaconActive) transmitBeacon(state.lastGps);
+      maybeRefreshWeatherOnGps(latitude, longitude);
     }
 
     function getCompactGpxTrackForCloud() {
@@ -3806,10 +3962,366 @@
       }
     }
 
-    updateOfflineStatusBanners();
-    if (state.currentUser) {
-      initAppAfterLogin();
+    /* ==================== MODUL PRAKIRAAN CUACA LENGKAP (TAMBAHAN) ==================== */
+    const WEATHER_STORAGE_KEY = 'bakoppak_weather_cache_v1';
+    let weatherRefreshTimer = null;
+    let weatherFetchInFlight = false;
+    let lastWeatherCoords = null;
+    let lastWeatherFetchMs = 0;
+
+    function getWeatherMeta(code, isDay) {
+      const c = Number(code);
+      if (c === 0) return { label: isDay ? 'Cerah' : 'Malam Cerah', kind: isDay ? 'clear-day' : 'clear-night', severity: 0 };
+      if (c === 1) return { label: 'Cerah Berawan', kind: 'partly-cloudy', severity: 0 };
+      if (c === 2) return { label: 'Berawan Sebagian', kind: 'partly-cloudy', severity: 0 };
+      if (c === 3) return { label: 'Mendung / Berawan Tebal', kind: 'overcast', severity: 1 };
+      if (c === 45 || c === 48) return { label: 'Kabut Tebal', kind: 'fog', severity: 2 };
+      if (c >= 51 && c <= 55) return { label: 'Gerimis', kind: 'drizzle', severity: 1 };
+      if (c >= 56 && c <= 57) return { label: 'Gerimis Membeku', kind: 'rain', severity: 2 };
+      if (c >= 61 && c <= 65) return { label: c >= 65 ? 'Hujan Lebat' : 'Hujan', kind: 'rain', severity: c >= 65 ? 3 : 2 };
+      if (c >= 66 && c <= 67) return { label: 'Hujan Beku', kind: 'rain', severity: 3 };
+      if (c >= 71 && c <= 77) return { label: 'Salju / Butiran Es', kind: 'snow', severity: 2 };
+      if (c >= 80 && c <= 82) return { label: c >= 82 ? 'Hujan Deras Lokal' : 'Hujan Rintik Lokal', kind: 'rain', severity: c >= 82 ? 3 : 2 };
+      if (c >= 85 && c <= 86) return { label: 'Hujan Salju Lokal', kind: 'snow', severity: 2 };
+      if (c === 95) return { label: 'Badai Petir', kind: 'thunder', severity: 3 };
+      if (c === 96 || c === 99) return { label: 'Badai Petir & Hujan Es', kind: 'thunder', severity: 4 };
+      return { label: 'Berawan', kind: 'partly-cloudy', severity: 0 };
     }
+
+    function renderCloudSvg(kind, sizeClass) {
+      const cls = sizeClass || 'wx-cloud-svg';
+      const sun = `<circle cx="38" cy="24" r="11" fill="#fbbf24"/>`;
+      const moon = `<path d="M43 15a9 9 0 1 0 6 15 7.5 7.5 0 0 1-6-15z" fill="#fde68a"/>`;
+      const cloudBody = `<path d="M20 46h28a10 10 0 0 0 1-20 13 13 0 0 0-25-3A8.5 8.5 0 0 0 20 46z" fill="#cbd5e1" stroke="#64748b" stroke-width="1.5"/>`;
+      const darkCloud = `<path d="M19 43h30a10 10 0 0 0 1-20 13 13 0 0 0-25-3A8.5 8.5 0 0 0 19 43z" fill="#64748b" stroke="#334155" stroke-width="1.5"/>`;
+      const rainDrops = `<path d="M25 50l-2 7M34 50l-2 7M43 50l-2 7" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>`;
+      const drizzleDrops = `<circle cx="25" cy="52" r="1.6" fill="#38bdf8"/><circle cx="34" cy="55" r="1.6" fill="#38bdf8"/><circle cx="43" cy="52" r="1.6" fill="#38bdf8"/>`;
+      const fogLines = `<path d="M16 49h34M20 55h26M14 61h36" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>`;
+      const bolt = `<path d="M35 44l-6 9h5l-2 9 9-11h-5l3-7z" fill="#f59e0b"/>`;
+      const snowFlakes = `<circle cx="26" cy="53" r="2.2" fill="#e2e8f0"/><circle cx="35" cy="57" r="2.2" fill="#e2e8f0"/><circle cx="44" cy="53" r="2.2" fill="#e2e8f0"/>`;
+
+      let inner = cloudBody;
+      if (kind === 'clear-day') inner = `<circle cx="36" cy="36" r="15" fill="#fbbf24" stroke="#f59e0b" stroke-width="2"/>`;
+      else if (kind === 'clear-night') inner = `<path d="M42 20a14 14 0 1 0 11 23 11.5 11.5 0 0 1-11-23z" fill="#fde68a"/>`;
+      else if (kind === 'partly-cloudy') inner = sun + cloudBody;
+      else if (kind === 'overcast') inner = moon.replace('fill="#fde68a"', 'opacity="0"') + `<path d="M16 49h34a10 10 0 0 0 1-20 13 13 0 0 0-25-3 9 9 0 0 0-10 23z" fill="#94a3b8" stroke="#475569" stroke-width="1.5"/>`;
+      else if (kind === 'fog') inner = fogLines;
+      else if (kind === 'drizzle') inner = darkCloud + drizzleDrops;
+      else if (kind === 'rain') inner = darkCloud + rainDrops;
+      else if (kind === 'snow') inner = darkCloud + snowFlakes;
+      else if (kind === 'thunder') inner = darkCloud + bolt;
+
+      return `<svg class="${cls}" viewBox="0 0 72 72" aria-hidden="true">${inner}</svg>`;
+    }
+
+    function degToCardinalShort(deg) {
+      if (deg == null || isNaN(deg)) return '-';
+      const dirs = ['U', 'TL', 'T', 'TG', 'S', 'BD', 'B', 'BL'];
+      return dirs[Math.round(((deg % 360) + 360) % 360 / 45) % 8];
+    }
+
+    function computeDewPointC(tempC, rh) {
+      if (tempC == null || rh == null || isNaN(tempC) || isNaN(rh) || rh <= 0) return null;
+      const a = 17.27, b = 237.7;
+      const alpha = ((a * tempC) / (b + tempC)) + Math.log(Math.min(100, Math.max(1, rh)) / 100);
+      return (b * alpha) / (a - alpha);
+    }
+
+    function getWeatherTargetCoords() {
+      if (state.lastGps && Number.isFinite(state.lastGps.lat) && Number.isFinite(state.lastGps.lon)) {
+        return { lat: state.lastGps.lat, lon: state.lastGps.lon, label: 'GPS Aktif' };
+      }
+      const myKey = state.currentUser?.username?.toLowerCase();
+      if (myKey && state.beacons[myKey] && Number.isFinite(state.beacons[myKey].lat)) {
+        return { lat: state.beacons[myKey].lat, lon: state.beacons[myKey].lon, label: 'Beacon Terakhir' };
+      }
+      return { lat: -7.1312, lon: 110.3456, label: 'Default Posko' };
+    }
+
+    function initWeatherModule() {
+      renderWeatherFromCacheOrState(false);
+      refreshWeatherNow(false);
+      stopWeatherAutoRefresh();
+      weatherRefreshTimer = setInterval(() => refreshWeatherNow(false), 15 * 60 * 1000);
+    }
+
+    function stopWeatherAutoRefresh() {
+      clearInterval(weatherRefreshTimer);
+      weatherRefreshTimer = null;
+    }
+
+    function maybeRefreshWeatherOnGps(lat, lon) {
+      const now = Date.now();
+      if (!lastWeatherCoords) {
+        refreshWeatherNow(false);
+        return;
+      }
+      const movedKm = haversineKm(lastWeatherCoords.lat, lastWeatherCoords.lon, lat, lon);
+      if (movedKm >= 3 && (now - lastWeatherFetchMs) > 60000) {
+        refreshWeatherNow(false);
+      }
+    }
+
+    function readWeatherCache() {
+      return safeJsonParse(localStorage.getItem(WEATHER_STORAGE_KEY), null);
+    }
+
+    function writeWeatherCache(payload) {
+      try {
+        localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(payload));
+      } catch (_) {}
+    }
+
+    function renderWeatherFromCacheOrState(offlineHint) {
+      const cached = readWeatherCache();
+      if (!cached || !cached.current) {
+        const badge = document.getElementById('wxSourceBadge');
+        if (badge) {
+          badge.textContent = navigator.onLine === false ? 'OFFLINE • KOSONG' : 'MENUNGGU';
+          badge.className = 'badge badge-offline';
+        }
+        return;
+      }
+      renderWeatherPayload(cached, offlineHint || navigator.onLine === false);
+    }
+
+    function computePressureTrend(hourly, currentIdx) {
+      const pArr = hourly?.surface_pressure || hourly?.pressure_msl;
+      if (!Array.isArray(pArr) || currentIdx < 0) return '-';
+      const nowP = pArr[currentIdx];
+      const prevP = pArr[Math.max(0, currentIdx - 3)];
+      if (nowP == null || prevP == null) return '-';
+      const diff = Number(nowP) - Number(prevP);
+      if (diff >= 1.2) return `↗ Naik (+${diff.toFixed(1)})`;
+      if (diff <= -1.2) return `↘ Turun (${diff.toFixed(1)})`;
+      return `→ Stabil (${diff >= 0 ? '+' : ''}${diff.toFixed(1)})`;
+    }
+
+    function buildWeatherAlerts(current, hourly) {
+      const alerts = [];
+      const wind = Number(current.wind_speed_10m || 0);
+      const gust = Number(current.wind_gusts_10m || 0);
+      const code = Number(current.weather_code || 0);
+      const visKm = current.visibility != null ? Number(current.visibility) / 1000 : null;
+
+      if (code === 95 || code === 96 || code === 99) alerts.push('⚡ Peringatan Badai Petir di area operasi — hindari punggungan terbuka & pohon tinggi.');
+      if (gust >= 50 || wind >= 38) alerts.push(`💨 Angin kencang / hembusan ${Math.round(Math.max(wind, gust))} km/j — waspadai dahan tumbang.`);
+      if (code === 65 || code === 82) alerts.push('🌧️ Hujan lebat — waspadai banjir bandang, jalur licin & longsor.');
+      if ((code === 45 || code === 48) || (visKm != null && visKm < 0.8)) alerts.push('🌫️ Kabut tebal / jarak pandang rendah — gunakan kompas & peluit/beacon.');
+
+      if (Array.isArray(hourly?.precipitation_probability)) {
+        const maxProb = Math.max(...hourly.precipitation_probability.slice(0, 12).map(v => Number(v || 0)));
+        if (maxProb >= 80 && alerts.length === 0) {
+          alerts.push(`☔ Peluang hujan tinggi (${maxProb}%) dalam 12 jam ke depan.`);
+        }
+      }
+      return alerts;
+    }
+
+    function renderWeatherPayload(data, isCached) {
+      const cur = data.current || {};
+      const hourly = data.hourly || {};
+      const daily = data.daily || {};
+      const meta = getWeatherMeta(cur.weather_code, cur.is_day !== 0);
+
+      const badge = document.getElementById('wxSourceBadge');
+      if (badge) {
+        badge.textContent = isCached ? 'CACHE OFFLINE' : 'LIVE API';
+        badge.className = isCached ? 'badge badge-admin' : 'badge badge-online';
+      }
+
+      const heroIcon = document.getElementById('wxHeroIcon');
+      if (heroIcon) heroIcon.innerHTML = renderCloudSvg(meta.kind, 'wx-cloud-svg');
+
+      const tempNow = cur.temperature_2m != null ? `${Number(cur.temperature_2m).toFixed(1)}°C` : '--°C';
+      const feelsNow = cur.apparent_temperature != null ? `${Number(cur.apparent_temperature).toFixed(1)}°C` : '--°C';
+      const dew = computeDewPointC(cur.temperature_2m, cur.relative_humidity_2m);
+      const dewStr = dew != null ? `${dew.toFixed(1)}°C` : '--°C';
+
+      document.getElementById('wxTempNow').textContent = tempNow;
+      document.getElementById('wxDescNow').textContent = meta.label;
+      const dms = decToDms(data.lat || 0, data.lon || 0);
+      const updStr = data.fetchedAt ? new Date(data.fetchedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-';
+      document.getElementById('wxLocMeta').textContent = `Lokasi: ${dms.latStr}, ${dms.lonStr} • Update ${updStr}`;
+      document.getElementById('wxFeelsMeta').textContent = `Terasa: ${feelsNow} • Embun: ${dewStr}`;
+
+      const pressureVal = cur.surface_pressure ?? cur.pressure_msl;
+      document.getElementById('wxPressureNow').textContent = pressureVal != null ? `${Math.round(pressureVal)} hPa` : '-- hPa';
+
+      let curIdx = -1;
+      if (Array.isArray(hourly.time) && cur.time) {
+        curIdx = hourly.time.findIndex(t => t === cur.time);
+        if (curIdx === -1) {
+          const nowPrefix = String(cur.time).slice(0, 13);
+          curIdx = hourly.time.findIndex(t => String(t).startsWith(nowPrefix));
+        }
+      }
+      document.getElementById('wxPressureTrend').textContent = computePressureTrend(hourly, curIdx);
+      document.getElementById('wxHumidityNow').textContent = cur.relative_humidity_2m != null ? `${Math.round(cur.relative_humidity_2m)} %` : '-- %';
+      document.getElementById('wxCloudCoverNow').textContent = cur.cloud_cover != null ? `${Math.round(cur.cloud_cover)} %` : '-- %';
+
+      const windSpd = cur.wind_speed_10m != null ? Math.round(cur.wind_speed_10m) : null;
+      const windGust = cur.wind_gusts_10m != null ? Math.round(cur.wind_gusts_10m) : null;
+      const windDir = degToCardinalShort(cur.wind_direction_10m);
+      document.getElementById('wxWindNow').textContent = windSpd != null
+        ? `${windSpd} km/j ${windDir}${windGust ? ` (g${windGust})` : ''}`
+        : '-- km/j';
+
+      document.getElementById('wxVisNow').textContent = cur.visibility != null ? `${(Number(cur.visibility) / 1000).toFixed(1)} km` : '-- km';
+
+      const uvVal = (curIdx >= 0 && Array.isArray(hourly.uv_index) && hourly.uv_index[curIdx] != null)
+        ? Number(hourly.uv_index[curIdx]).toFixed(1)
+        : (Array.isArray(daily.uv_index_max) && daily.uv_index_max[0] != null ? `${Number(daily.uv_index_max[0]).toFixed(1)} max` : '-');
+      document.getElementById('wxUvNow').textContent = uvVal;
+
+      const sr = Array.isArray(daily.sunrise) && daily.sunrise[0] ? String(daily.sunrise[0]).slice(11, 16) : '--:--';
+      const ss = Array.isArray(daily.sunset) && daily.sunset[0] ? String(daily.sunset[0]).slice(11, 16) : '--:--';
+      document.getElementById('wxSunTimes').textContent = `${sr} / ${ss}`;
+
+      const alertBanner = document.getElementById('wxAlertBanner');
+      const alerts = buildWeatherAlerts(cur, hourly);
+      if (alerts.length > 0) {
+        alertBanner.classList.remove('hidden');
+        alertBanner.innerHTML = alerts.map(a => `<div>${escapeHtml(a)}</div>`).join('');
+      } else {
+        alertBanner.classList.add('hidden');
+      }
+
+      const hourlyRow = document.getElementById('wxHourlyRow');
+      if (Array.isArray(hourly.time) && hourly.time.length > 0) {
+        const startIdx = curIdx >= 0 ? curIdx : 0;
+        const sliceEnd = Math.min(hourly.time.length, startIdx + 24);
+        const cards = [];
+        for (let i = startIdx; i < sliceEnd; i++) {
+          const tStr = String(hourly.time[i]).slice(11, 16);
+          const hCode = hourly.weather_code?.[i];
+          const hTemp = hourly.temperature_2m?.[i];
+          const hPress = hourly.surface_pressure?.[i] ?? hourly.pressure_msl?.[i];
+          const hPop = hourly.precipitation_probability?.[i];
+          const hRain = hourly.precipitation?.[i];
+          const hWind = hourly.wind_speed_10m?.[i];
+          const hMeta = getWeatherMeta(hCode, true);
+          cards.push(`
+            <div class="wx-hour-card">
+              <div style="font-weight:700; color:var(--accent);">${escapeHtml(tStr)}</div>
+              ${renderCloudSvg(hMeta.kind, 'wx-mini-svg')}
+              <div style="font-size:13px; font-weight:800;">${hTemp != null ? Number(hTemp).toFixed(0) + '°C' : '-'}</div>
+              <div style="color:var(--info);">${hPress != null ? Math.round(hPress) + ' hPa' : '-'}</div>
+              <div style="color:var(--muted);">💧${hPop != null ? Math.round(hPop) + '%' : '-'}${hRain ? ` (${Number(hRain).toFixed(1)}mm)` : ''}</div>
+              <div style="color:var(--muted);">💨${hWind != null ? Math.round(hWind) + 'km/j' : '-'}</div>
+            </div>
+          `);
+        }
+        hourlyRow.innerHTML = cards.join('');
+      }
+
+      const dailyList = document.getElementById('wxDailyList');
+      if (Array.isArray(daily.time) && daily.time.length > 0) {
+        const rows = daily.time.map((dateStr, i) => {
+          const dCode = daily.weather_code?.[i];
+          const dMeta = getWeatherMeta(dCode, true);
+          const tMax = daily.temperature_2m_max?.[i];
+          const tMin = daily.temperature_2m_min?.[i];
+          const pMean = daily.surface_pressure_mean?.[i] ?? daily.pressure_msl_mean?.[i];
+          const popMax = daily.precipitation_probability_max?.[i];
+          const rainSum = daily.precipitation_sum?.[i];
+          const windMax = daily.wind_speed_10m_max?.[i];
+          const windDir = degToCardinalShort(daily.wind_direction_10m_dominant?.[i]);
+          const dLabel = new Date(dateStr + 'T12:00:00').toLocaleDateString('id-ID', { weekday: 'short', day: '2-digit', month: 'short' });
+          const dSr = daily.sunrise?.[i] ? String(daily.sunrise[i]).slice(11, 16) : '--:--';
+          const dSs = daily.sunset?.[i] ? String(daily.sunset[i]).slice(11, 16) : '--:--';
+
+          return `
+            <div class="wx-day-row">
+              <div><strong>${escapeHtml(dLabel)}</strong><div style="font-size:11px; color:var(--muted);">${escapeHtml(dMeta.label)}</div></div>
+              <div>${renderCloudSvg(dMeta.kind, 'wx-mini-svg')}</div>
+              <div><strong style="color:var(--amber);">${tMax != null ? Number(tMax).toFixed(0) + '°' : '-'}</strong> / <span style="color:var(--info);">${tMin != null ? Number(tMin).toFixed(0) + '°' : '-'}</span></div>
+              <div>💧 ${popMax != null ? Math.round(popMax) + '%' : '-'}<div style="font-size:11px; color:var(--muted);">${rainSum != null ? Number(rainSum).toFixed(1) + ' mm' : '0 mm'}</div></div>
+              <div>💨 ${windMax != null ? Math.round(windMax) + ' km/j' : '-'}<div style="font-size:11px; color:var(--muted);">Arah ${escapeHtml(windDir)}</div></div>
+              <div>🌅 ${escapeHtml(dSr)} - ${escapeHtml(dSs)}<div style="font-size:11px; color:var(--muted);">${pMean != null ? 'Tekanan ' + Math.round(pMean) + ' hPa' : ''}</div></div>
+            </div>
+          `;
+        });
+        dailyList.innerHTML = rows.join('');
+      }
+    }
+
+    async function refreshWeatherNow(showFeedback) {
+      if (weatherFetchInFlight) return;
+      const target = getWeatherTargetCoords();
+      if (navigator.onLine === false) {
+        renderWeatherFromCacheOrState(true);
+        if (showFeedback) alert('Perangkat sedang offline. Menampilkan data cuaca tersimpan terakhir.');
+        return;
+      }
+
+      weatherFetchInFlight = true;
+      try {
+        const params = new URLSearchParams({
+          latitude: String(target.lat.toFixed(5)),
+          longitude: String(target.lon.toFixed(5)),
+          timezone: 'auto',
+          forecast_days: '7',
+          current: [
+            'temperature_2m', 'apparent_temperature', 'relative_humidity_2m',
+            'is_day', 'precipitation', 'weather_code', 'cloud_cover',
+            'pressure_msl', 'surface_pressure', 'wind_speed_10m',
+            'wind_direction_10m', 'wind_gusts_10m', 'visibility'
+          ].join(','),
+          hourly: [
+            'temperature_2m', 'weather_code', 'precipitation_probability',
+            'precipitation', 'pressure_msl', 'surface_pressure',
+            'wind_speed_10m', 'uv_index'
+          ].join(','),
+          daily: [
+            'weather_code', 'temperature_2m_max', 'temperature_2m_min',
+            'sunrise', 'sunset', 'uv_index_max', 'precipitation_sum',
+            'precipitation_probability_max', 'wind_speed_10m_max',
+            'wind_direction_10m_dominant'
+          ].join(',')
+        });
+
+        const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
+
+        const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+        if (timeoutId) clearTimeout(timeoutId);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+
+        const json = await res.json();
+        const payload = {
+          lat: target.lat,
+          lon: target.lon,
+          current: json.current || {},
+          hourly: json.hourly || {},
+          daily: json.daily || {},
+          fetchedAt: Date.now()
+        };
+        writeWeatherCache(payload);
+        lastWeatherCoords = { lat: target.lat, lon: target.lon };
+        lastWeatherFetchMs = Date.now();
+        renderWeatherPayload(payload, false);
+        if (showFeedback) alert('Prakiraan cuaca berhasil diperbarui.');
+      } catch (e) {
+        renderWeatherFromCacheOrState(true);
+        if (showFeedback) alert('Gagal mengambil cuaca terbaru. Menampilkan cache terakhir jika tersedia.');
+      } finally {
+        weatherFetchInFlight = false;
+      }
+    }
+
+    (function boot() {
+      updateOfflineStatusBanners();
+      if (state.currentUser && state.currentUser.username) {
+        const stillValid = state.users.some(u => u && u.username.toLowerCase() === state.currentUser.username.toLowerCase() && u.aktif !== false);
+        if (stillValid || state.users.length === 0) {
+          initAppAfterLogin();
+          return;
+        }
+      }
+      if (state.firebaseUrl && navigator.onLine !== false) pullFromCloud(false);
+    })();
   </script>
 </body>
 </html>
